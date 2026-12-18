@@ -48,15 +48,17 @@ jobs:
       - name: Lint
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm --filter ${{ matrix.app }} run lint
+      # Before typecheck: next build writes next-env.d.ts (image import types),
+      # which is gitignored.
+      - name: Build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.app != 'mobile' }}
+        run: pnpm --filter ${{ matrix.app }} run build
       - name: Typecheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm --filter ${{ matrix.app }} run typecheck
       - name: Test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm --filter ${{ matrix.app }} run --if-present test
-      - name: Build
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.app != 'mobile' }}
-        run: pnpm --filter ${{ matrix.app }} run build
 
   # The production images, built exactly as deploy.sh builds them (not pushed).
   docker:
@@ -106,22 +108,22 @@ jobs:
       - name: Lint the Dockerfiles
         if: ${{ !cancelled() }}
         run: |
-          for f in apps/*/Dockerfile; do
-            echo "$f"
-            docker run --rm -i hadolint/hadolint:v2.17.0 < "$f"
-          done
+          docker run --rm -v "$PWD:/repo" -w /repo hadolint/hadolint:v2.17.0 \
+            hadolint apps/admin/Dockerfile apps/api/Dockerfile apps/web/Dockerfile
       - name: Validate the compose file
         if: ${{ !cancelled() }}
         run: |
-          cp deploy/.env.example deploy/.env
-          for f in deploy/env/*.env.example; do cp "$f" "${f%.example}"; done
+          # The examples leave secrets blank; compose requires some of them.
+          for f in deploy/.env.example deploy/env/*.env.example; do
+            sed -E 's/^([A-Z0-9_]+)=$/\1=ci-placeholder/' "$f" > "${f%.example}"
+          done
           docker compose --project-directory deploy -f deploy/compose.yaml config --quiet
           docker compose --project-directory deploy -f deploy/compose.yaml --profile tools config --quiet
       - name: Validate the Caddyfile
         if: ${{ !cancelled() }}
         run: |
           image="$(docker compose --project-directory deploy -f deploy/compose.yaml config --images | grep '^caddy:')"
-          docker run --rm --env-file deploy/.env.example \
+          docker run --rm --env-file deploy/.env \
             -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
             "$image" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Lint the workflow files
