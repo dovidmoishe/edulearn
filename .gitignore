@@ -16,6 +16,8 @@ google-credentials.json
 .env*
 !.env.example
 !.env.*.example
+deploy/env/*.env
+deploy/backups/
 .vercel/
 *.pem
 *.key

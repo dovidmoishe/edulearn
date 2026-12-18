@@ -1,0 +1,22 @@
+{
+	email {$ACME_EMAIL}
+}
+
+# Student web app. www redirects to the canonical domain.
+{$WEB_DOMAIN} {
+	reverse_proxy web:3000
+}
+
+www.{$WEB_DOMAIN} {
+	redir https://{$WEB_DOMAIN}{uri} permanent
+}
+
+# API. The deep-link domain is served by the same API, which routes on the
+# Host header (Apple/Android association files and /ref, /quizzes links).
+{$API_DOMAIN}, {$DEEP_LINK_DOMAIN} {
+	reverse_proxy api:3001
+}
+
+{$ADMIN_DOMAIN} {
+	reverse_proxy admin:3002
+}
