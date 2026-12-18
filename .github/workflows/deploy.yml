@@ -1,0 +1,42 @@
+name: deploy
+
+# Manual only: Actions > deploy > Run workflow. Runs deploy/scripts/deploy.sh
+# on the VPS over SSH for the selected branch's commit.
+#
+# Repository secrets:
+#   DEPLOY_HOST         VPS hostname or IP
+#   DEPLOY_USER         SSH user in the docker group
+#   DEPLOY_SSH_KEY      private key for that user
+#   DEPLOY_KNOWN_HOSTS  output of `ssh-keyscan <host>`
+#   DEPLOY_PATH         checkout location on the VPS, e.g. /srv/edulearn
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 60
+    steps:
+      - name: Deploy over SSH
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_REF: ${{ github.sha }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id_deploy -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd '$DEPLOY_PATH' && ./deploy/scripts/deploy.sh '$DEPLOY_REF'" </dev/null
