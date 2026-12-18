@@ -35,8 +35,11 @@ jobs:
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
       NEXT_PUBLIC_API_URL: https://api.example.com
       SESSION_SECRET: ci-placeholder-session-secret-0123456789abcdef
-      # The API's db module needs a URL at import; unit tests never connect.
+      # The API's db and Supabase modules need these at import; unit tests
+      # never connect.
       POSTGRES_URL: postgres://ci:ci@127.0.0.1:5432/ci
+      SUPABASE_URL: https://example.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: ci-placeholder
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
