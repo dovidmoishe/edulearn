@@ -16,7 +16,8 @@ permissions:
   contents: read
 
 jobs:
-  # Lint, typecheck, unit tests and production build for each project.
+  # Lint, typecheck, unit tests and production build for each project. Each
+  # check runs even if an earlier one failed, so one run reports every problem.
   apps:
     name: ${{ matrix.app }}
     runs-on: ubuntu-latest
@@ -42,15 +43,19 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - name: Install
+        id: install
         run: pnpm install --frozen-lockfile --filter "${{ matrix.app }}..."
       - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm --filter ${{ matrix.app }} run lint
       - name: Typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm --filter ${{ matrix.app }} run typecheck
       - name: Test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm --filter ${{ matrix.app }} run --if-present test
       - name: Build
-        if: matrix.app != 'mobile'
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.app != 'mobile' }}
         run: pnpm --filter ${{ matrix.app }} run build
 
   # The production images, built exactly as deploy.sh builds them (not pushed).
@@ -99,24 +104,28 @@ jobs:
         working-directory: deploy/scripts
         run: shellcheck -x ./*.sh
       - name: Lint the Dockerfiles
+        if: ${{ !cancelled() }}
         run: |
           for f in apps/*/Dockerfile; do
             echo "$f"
             docker run --rm -i hadolint/hadolint:v2.17.0 < "$f"
           done
       - name: Validate the compose file
+        if: ${{ !cancelled() }}
         run: |
           cp deploy/.env.example deploy/.env
           for f in deploy/env/*.env.example; do cp "$f" "${f%.example}"; done
           docker compose --project-directory deploy -f deploy/compose.yaml config --quiet
           docker compose --project-directory deploy -f deploy/compose.yaml --profile tools config --quiet
       - name: Validate the Caddyfile
+        if: ${{ !cancelled() }}
         run: |
           image="$(docker compose --project-directory deploy -f deploy/compose.yaml config --images | grep '^caddy:')"
           docker run --rm --env-file deploy/.env.example \
             -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
             "$image" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Lint the workflow files
+        if: ${{ !cancelled() }}
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
 
   # PR title and every commit must follow `type(scope): message` (AGENTS.md).
