@@ -16,6 +16,9 @@ main() {
   log "restarting on the previous images"
   dc up -d --no-build "${APP_SERVICES[@]}"
   wait_healthy "${APP_SERVICES[@]}"
+  for svc in "${APP_SERVICES[@]}"; do
+    docker tag "edulearn-$svc:previous" "edulearn-$svc:deployed"
+  done
   log "rolled back; the git checkout is unchanged"
 }
 

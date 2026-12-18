@@ -41,22 +41,27 @@ main() {
   ADMIN_ENV_HASH="$(sha256sum "$DEPLOY_DIR/env/admin.env" | cut -d' ' -f1)"
   export WEB_ENV_HASH ADMIN_ENV_HASH
 
-  # Keep the running images so ./scripts/rollback.sh can restore them.
-  for svc in "${APP_SERVICES[@]}"; do
-    if docker image inspect "edulearn-$svc:latest" >/dev/null 2>&1; then
-      docker tag "edulearn-$svc:latest" "edulearn-$svc:previous"
-    fi
-  done
-
   # One at a time: a Next.js build can use several GB of memory.
   for svc in "${APP_SERVICES[@]}"; do
     log "building $svc"
     dc build "$svc"
   done
 
+  # Keep the last healthy images for rollback.sh, now that new ones are about
+  # to go live. Not :latest: after a failed deploy it can hold a build that
+  # never ran.
+  for svc in "${APP_SERVICES[@]}"; do
+    if docker image inspect "edulearn-$svc:deployed" >/dev/null 2>&1; then
+      docker tag "edulearn-$svc:deployed" "edulearn-$svc:previous"
+    fi
+  done
+
   log "starting the stack"
   dc up -d --remove-orphans
   wait_healthy postgres redis "${APP_SERVICES[@]}" caddy
+  for svc in "${APP_SERVICES[@]}"; do
+    docker tag "edulearn-$svc:latest" "edulearn-$svc:deployed"
+  done
 
   docker image prune -f >/dev/null
   log "deployed $commit"
