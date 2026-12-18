@@ -40,6 +40,13 @@ Web, admin, and API run on a single VPS with Docker Compose; see `deploy/README.
 Each app's `Dockerfile` builds from the repository root. Keep stack files in `deploy/`.
 Do not deploy, publish, push, or change existing production projects without authorization.
 
+## CI
+
+`.github/workflows/ci.yml` runs on every pull request and push to `main`: lint,
+typecheck, unit tests, and build for each project; the Docker image builds;
+checks on `deploy/` and the workflow files; and the commit message format.
+The `ci-ok` check passes only when all of these pass. Keep it green.
+
 ## Git and commits
 
 Use the root Git repository. The original Git repositories are backed up locally in
