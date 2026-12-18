@@ -51,16 +51,19 @@ SQL
   # failed restore leaves the database exactly as it was.
   log "restoring $(basename "$file")"
   dc exec -T postgres sh -c 'cat > /tmp/restore.dump' < "$file"
+  # The SQL is written out in full before psql sees any of it: piping it would
+  # let psql commit a partial restore if pg_restore died partway through.
   dc exec -T -e PREP_SQL="$PREP_SQL" -e SKIP_POLICIES="$skip_policies" postgres sh -c '
     set -e
-    trap "rm -f /tmp/restore.dump /tmp/restore.list" EXIT
+    trap "rm -f /tmp/restore.dump /tmp/restore.list /tmp/restore.sql" EXIT
     pg_restore --list /tmp/restore.dump > /tmp/restore.list
     if [ "$SKIP_POLICIES" = 1 ]; then sed -i "/ POLICY /d" /tmp/restore.list; fi
-    { printf "%s\n" "$PREP_SQL"
-      pg_restore --no-owner --no-privileges --clean --if-exists \
-        --use-list=/tmp/restore.list --file=- /tmp/restore.dump; } \
-      | psql -X -q -o /dev/null -v ON_ERROR_STOP=1 --single-transaction \
-          -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+    printf "%s\n" "$PREP_SQL" > /tmp/restore.sql
+    pg_restore --no-owner --no-privileges --clean --if-exists \
+      --use-list=/tmp/restore.list --file=- /tmp/restore.dump >> /tmp/restore.sql
+    rm -f /tmp/restore.dump
+    psql -X -q -o /dev/null -v ON_ERROR_STOP=1 --single-transaction \
+      -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /tmp/restore.sql
   ' </dev/null || die "restore failed; the database was not changed"
 
   log "updating planner statistics"
