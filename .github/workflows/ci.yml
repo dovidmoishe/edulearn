@@ -1,0 +1,170 @@
+name: ci
+
+# Runs on every pull request and every push to main. Branch protection should
+# require the `ci-ok` check, which passes only when every job below passes.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Lint, typecheck, unit tests and production build for each project.
+  apps:
+    name: ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [web, admin, api, mobile]
+    env:
+      CI: true
+      NEXT_TELEMETRY_DISABLED: 1
+      # Placeholder values so the builds run; no real credentials are used.
+      NEXT_PUBLIC_API_BASE_URL: https://api.example.com
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+      NEXT_PUBLIC_API_URL: https://api.example.com
+      SESSION_SECRET: ci-placeholder-session-secret-0123456789abcdef
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile --filter "${{ matrix.app }}..."
+      - name: Lint
+        run: pnpm --filter ${{ matrix.app }} run lint
+      - name: Typecheck
+        run: pnpm --filter ${{ matrix.app }} run typecheck
+      - name: Test
+        run: pnpm --filter ${{ matrix.app }} run --if-present test
+      - name: Build
+        if: matrix.app != 'mobile'
+        run: pnpm --filter ${{ matrix.app }} run build
+
+  # The production images, built exactly as deploy.sh builds them (not pushed).
+  docker:
+    name: docker ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: web, dockerfile: apps/web/Dockerfile, target: runtime }
+          - { image: admin, dockerfile: apps/admin/Dockerfile, target: runtime }
+          - { image: api, dockerfile: apps/api/Dockerfile, target: runtime }
+          - { image: api-tools, dockerfile: apps/api/Dockerfile, target: tools }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Write a placeholder env file for the build secret
+        run: |
+          cat > "$RUNNER_TEMP/app.env" <<'EOF'
+          NEXT_PUBLIC_API_BASE_URL=https://api.example.com
+          NEXT_PUBLIC_SUPABASE_URL=https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=ci-placeholder
+          NEXT_PUBLIC_API_URL=https://api.example.com
+          SESSION_SECRET=ci-placeholder-session-secret-0123456789abcdef
+          EOF
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          target: ${{ matrix.target }}
+          push: false
+          secret-files: app_env=${{ runner.temp }}/app.env
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  # Everything under deploy/ plus the Dockerfiles and workflow files.
+  deploy-config:
+    name: deploy config
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Shellcheck the deploy scripts
+        working-directory: deploy/scripts
+        run: shellcheck -x ./*.sh
+      - name: Lint the Dockerfiles
+        run: |
+          for f in apps/*/Dockerfile; do
+            echo "$f"
+            docker run --rm -i hadolint/hadolint:v2.17.0 < "$f"
+          done
+      - name: Validate the compose file
+        run: |
+          cp deploy/.env.example deploy/.env
+          for f in deploy/env/*.env.example; do cp "$f" "${f%.example}"; done
+          docker compose --project-directory deploy -f deploy/compose.yaml config --quiet
+          docker compose --project-directory deploy -f deploy/compose.yaml --profile tools config --quiet
+      - name: Validate the Caddyfile
+        run: |
+          image="$(docker compose --project-directory deploy -f deploy/compose.yaml config --images | grep '^caddy:')"
+          docker run --rm --env-file deploy/.env.example \
+            -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            "$image" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Lint the workflow files
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
+
+  # PR title and every commit must follow `type(scope): message` (AGENTS.md).
+  commits:
+    name: commit messages
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check the PR title and commit subjects
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          pattern='^(feat|fix|refactor|perf|style|chore|docs|test|build|ci)\([a-z0-9][a-z0-9-]*\): [a-z0-9`].*[^.]$'
+          status=0
+          check() {
+            if [[ ! "$2" =~ $pattern ]]; then
+              echo "::error::$1 must be 'type(scope): lowercase message' with no trailing period: $2"
+              status=1
+            elif (( ${#2} > 72 )); then
+              echo "::error::$1 is ${#2} characters; keep it to 72: $2"
+              status=1
+            fi
+          }
+          check "PR title" "$PR_TITLE"
+          while IFS= read -r subject; do
+            check "commit" "$subject"
+          done < <(git log --no-merges --format=%s "$BASE_SHA..$HEAD_SHA")
+          exit "$status"
+
+  # The one check to require in branch protection.
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [apps, docker, deploy-config, commits]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require every job to pass
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job results: $RESULTS"
+          for r in $RESULTS; do
+            [[ "$r" == success || "$r" == skipped ]] || exit 1
+          done
