@@ -47,6 +47,11 @@ typecheck, unit tests, and build for each project; the Docker image builds;
 checks on `deploy/` and the workflow files; and the commit message format.
 The `ci-ok` check passes only when all of these pass. Keep it green.
 
+Lint errors that predate CI are recorded in each app's `eslint-suppressions.json`
+(web, admin, api), so only new errors fail. Do not add to these files. After
+fixing a recorded error, run `pnpm --filter <app> lint --prune-suppressions`
+and commit the smaller file; ESLint fails on suppressions that no longer match.
+
 ## Git and commits
 
 Use the root Git repository. The original Git repositories are backed up locally in
