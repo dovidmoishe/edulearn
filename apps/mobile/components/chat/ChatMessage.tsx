@@ -53,7 +53,7 @@ export function ChatMessage({ message, isLastMessage }: ChatMessageProps) {
             },
           ]}
         >
-          {message.content}
+          {typeof message.content === "string" ? message.content : null}
         </Text>
       </View>
     </View>

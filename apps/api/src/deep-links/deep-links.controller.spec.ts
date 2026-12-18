@@ -1,3 +1,10 @@
+jest.mock('../../drizzle', () => {
+  const limit = () => Promise.resolve([]);
+  const where = () => ({ limit });
+  const from = () => ({ where });
+  return { __esModule: true, default: { select: () => ({ from }) } };
+});
+
 import { Test, TestingModule } from '@nestjs/testing';
 import * as request from 'supertest';
 import {

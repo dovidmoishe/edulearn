@@ -1,0 +1,28 @@
+# The build context is the repository root so every image can use the root
+# lockfile. Keep it small and never send local credentials to the builder.
+.git
+.github
+.repo-backups
+.deploy
+.turbo
+deploy
+
+**/node_modules
+**/.next
+**/dist
+**/.expo
+**/coverage
+**/*.tsbuildinfo
+**/.DS_Store
+**/*.log
+
+**/.env*
+!**/.env.example
+**/google-credentials.json
+**/*.pem
+**/*.key
+
+# Mobile is not deployed from this VPS. Only its manifest is needed so the
+# frozen workspace lockfile still matches.
+apps/mobile/*
+!apps/mobile/package.json

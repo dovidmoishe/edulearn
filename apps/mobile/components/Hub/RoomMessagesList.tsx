@@ -98,7 +98,7 @@ export function RoomMessagesList({
         contentContainerStyle={styles.messagesContent}
         data={reversedMessages}
         estimatedItemSize={100}
-        extraContentPadding={composerHeight}
+        contentInsetEndAdjustment={composerHeight}
         extraData={extraData}
         initialScrollAtEnd
         keyboardDismissMode="interactive"

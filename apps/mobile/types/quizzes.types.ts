@@ -1,7 +1,4 @@
-/** ISO 8601 from JSON, e.g. "2026-04-20T12:00:00.000Z" */
-export type IsoDateString = string;
-
-export type UuidString = string;
+import type { IsoDateString, UuidString } from "./common.types";
 
 /** Legacy DB table `quiz` — not used by public quiz HTTP API */
 export type LegacyQuiz = {
@@ -105,7 +102,7 @@ export type PublicQuizAttemptResultRow = {
 };
 
 /** Row inserted into `activity` (xp_activity) */
-export type XpActivity = {
+export type QuizXpActivity = {
   id: UuidString;
   userId: UuidString;
   type: "quiz" | "chat" | "streak";
@@ -119,7 +116,7 @@ export type SubmitPublicQuizResponse = {
   totalQuestions: number;
   results: PublicQuizAttemptResultRow[];
   xpEarned: number;
-  activity: XpActivity;
+  activity: QuizXpActivity;
 };
 
 // --- Optional: service method signatures ---

@@ -2,7 +2,7 @@ import useUserStore from "@/core/userState";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import React from "react";
-import { StyleSheet, ViewStyle } from "react-native";
+import { ImageSourcePropType, StyleSheet, ViewStyle } from "react-native";
 // eslint-disable-next-line import/no-named-as-default
 import AnimatedPressable from "./AnimatedPressable";
 

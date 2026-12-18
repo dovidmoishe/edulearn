@@ -156,6 +156,9 @@ const useQuizStore = create<QuizState>((set, get) => ({
         title: chatTitle || "Quiz",
         answers: quizAnswers,
       });
+      if (!result) {
+        throw new Error("Quiz submission returned no result");
+      }
 
       const userAnswersList: UserAnswer[] = result.validatedAnswers.map(
         (answer: any) => ({

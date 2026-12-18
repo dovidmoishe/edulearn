@@ -49,6 +49,18 @@ pnpm dev:admin     # admin — http://localhost:3002
 pnpm dev:mobile    # Expo / mobile
 ```
 
+## Deploy
+
+Web, admin, and the API run on one VPS with Docker Compose and Caddy. See
+[deploy/README.md](deploy/README.md).
+
+## CI
+
+Every pull request runs lint, typecheck, tests, and builds for each app, builds
+the Docker images, checks the deploy config, and checks commit messages
+(`.github/workflows/ci.yml`). CodeQL scans the code. The manual deploy workflow
+only deploys commits whose `ci-ok` check passed.
+
 ## What's in this repo
 
 ```text
@@ -56,6 +68,7 @@ apps/web      Student website and learning app
 apps/admin    Admin dashboard
 apps/api      Backend
 apps/mobile   Mobile app
+deploy        VPS stack: Docker Compose, Caddy, scripts
 ```
 
 ## Links

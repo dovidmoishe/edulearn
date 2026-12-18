@@ -17,10 +17,12 @@ describe('CommunityController', () => {
       createMention: jest.fn(),
       getMessageById: jest.fn(),
       getDisplayNameForSocket: jest.fn(),
+      getCommunityMod: jest.fn().mockResolvedValue(null),
     };
     redisService = {
       clearTyping: jest.fn(),
       setTyping: jest.fn(),
+      isUserInRoom: jest.fn().mockResolvedValue(false),
     };
     realtimePublisher = {
       publishToCommunityRoom: jest.fn(),
@@ -75,16 +77,19 @@ describe('CommunityController', () => {
 
   it('publishes typing state through REST', async () => {
     communityService.isUserMember.mockResolvedValue(true);
-    communityService.getDisplayNameForSocket.mockResolvedValue('ada');
 
-    await controller.sendTyping({ user: { sub: 'user-1' } }, 'community-1', {
-      isTyping: true,
-    });
+    await controller.sendTyping(
+      { user: { sub: 'user-1', username: 'ada' } },
+      'community-1',
+      {
+        isTyping: true,
+      },
+    );
 
     expect(redisService.setTyping).toHaveBeenCalledWith(
       'community-1',
       'user-1',
-      3,
+      6,
     );
     expect(realtimePublisher.publishToCommunityRoom).toHaveBeenCalledWith(
       'community-1',

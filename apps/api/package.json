@@ -151,7 +151,8 @@
     "moduleNameMapper": {
       "^lib/(.*)$": "<rootDir>/../lib/$1",
       "^types/(.*)$": "<rootDir>/../types/$1",
-      "^src/(.*)$": "<rootDir>/$1"
+      "^src/(.*)$": "<rootDir>/$1",
+      "^paj_ramp$": "<rootDir>/../test/mocks/paj_ramp.ts"
     },
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {

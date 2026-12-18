@@ -18,7 +18,6 @@ export { default as AnimatedTabIcon } from "./layout/AnimatedTabIcon";
 export { default as OAuthButtons } from "./auth/OAuthButtons";
 
 export { default as Chat } from "./chat/Chat";
-export { default as ChatComposerInput } from "./chat/ChatComposerInput";
 export { default as ChatSidebarPanel } from "./chat/ChatSidebarPanel";
 export { default as ChatHeaderBar } from "./chat/ChatHeaderBar";
 export { default as ChatTypingIndicator } from "./chat/ChatTypingIndicator";

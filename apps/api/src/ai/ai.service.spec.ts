@@ -41,7 +41,9 @@ describe('AiService', () => {
           },
         },
       ],
-    }).compile();
+    })
+      .useMocker(() => ({}))
+      .compile();
 
     service = module.get<AiService>(AiService);
   });
