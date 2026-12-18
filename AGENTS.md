@@ -36,6 +36,8 @@ Use the root lockfile during installation.
 Next.js apps emit standalone server artifacts when `NEXT_STANDALONE=1` is set
 at build time. Normal local builds use standard Next.js output.
 Run EAS commands from `apps/mobile/`.
+Web, admin, and API run on a single VPS with Docker Compose; see `deploy/README.md`.
+Each app's `Dockerfile` builds from the repository root. Keep stack files in `deploy/`.
 Do not deploy, publish, push, or change existing production projects without authorization.
 
 ## Git and commits
