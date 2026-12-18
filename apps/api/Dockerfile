@@ -50,6 +50,7 @@ COPY --chown=node:node apps/api/package.json ./package.json
 COPY --chown=node:node apps/api/nfts ./nfts
 # The AI controller writes temporary audio uploads under ./uploads.
 RUN mkdir -p uploads/audio && chown -R node:node uploads
-USER node
+# The image's node user; numeric so the runtime can verify it is not root.
+USER 1000:1000
 EXPOSE 3001
 CMD ["node", "dist/src/main.js"]

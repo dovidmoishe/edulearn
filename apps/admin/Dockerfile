@@ -37,6 +37,7 @@ WORKDIR /app
 COPY --from=build --chown=node:node /app/apps/admin/.next/standalone ./
 COPY --from=build --chown=node:node /app/apps/admin/.next/static ./apps/admin/.next/static
 COPY --from=build --chown=node:node /app/apps/admin/public ./apps/admin/public
-USER node
+# The image's node user; numeric so the runtime can verify it is not root.
+USER 1000:1000
 EXPOSE 3002
 CMD ["node", "apps/admin/server.js"]
