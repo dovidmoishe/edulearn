@@ -7,7 +7,9 @@ describe('CronTasksService', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [CronTasksService],
-    }).compile();
+    })
+      .useMocker(() => ({}))
+      .compile();
 
     service = module.get<CronTasksService>(CronTasksService);
   });
