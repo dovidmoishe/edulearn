@@ -2,6 +2,7 @@ name: deploy
 
 # Manual only: Actions > deploy > Run workflow. Runs deploy/scripts/deploy.sh
 # on the VPS over SSH for the selected branch's commit.
+# Refuses to deploy a commit whose `ci-ok` check has not passed.
 #
 # Repository secrets:
 #   DEPLOY_HOST         VPS hostname or IP
@@ -18,6 +19,7 @@ concurrency:
 
 permissions:
   contents: read
+  checks: read
 
 jobs:
   deploy:
@@ -25,6 +27,16 @@ jobs:
     environment: production
     timeout-minutes: 60
     steps:
+      - name: Require a passing CI run for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          conclusion="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=ci-ok" \
+            --jq '[.check_runs[].conclusion] | first // "missing"')"
+          if [[ "$conclusion" != success ]]; then
+            echo "::error::the ci-ok check has not passed for $GITHUB_SHA (status: $conclusion)"
+            exit 1
+          fi
       - name: Deploy over SSH
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
