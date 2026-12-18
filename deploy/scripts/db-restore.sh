@@ -53,6 +53,7 @@ SQL
   dc exec -T postgres sh -c 'cat > /tmp/restore.dump' < "$file"
   # The SQL is written out in full before psql sees any of it: piping it would
   # let psql commit a partial restore if pg_restore died partway through.
+  # shellcheck disable=SC2016  # expanded by the shell inside the container
   dc exec -T -e PREP_SQL="$PREP_SQL" -e SKIP_POLICIES="$skip_policies" postgres sh -c '
     set -e
     trap "rm -f /tmp/restore.dump /tmp/restore.list /tmp/restore.sql" EXIT

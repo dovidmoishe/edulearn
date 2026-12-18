@@ -25,6 +25,7 @@ require_files() {
 
 # Run SQL from stdin against the stack's Postgres as the configured user.
 psql_local() {
+  # shellcheck disable=SC2016  # expanded by the shell inside the container
   dc exec -T postgres sh -c 'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' psql "$@"
 }
 
