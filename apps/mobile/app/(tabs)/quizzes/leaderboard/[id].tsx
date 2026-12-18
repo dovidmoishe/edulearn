@@ -187,7 +187,7 @@ export default function QuizLeaderboardScreen() {
   );
 
   const renderRow = useCallback(
-    ({ item, index }: { item: LeaderBoardEntry }) => {
+    ({ item, index }: { item: LeaderBoardEntry; index: number }) => {
       const isCurrentUser = item.userId === userId;
       const avatarSource = item.user.profilePictureURL
         ? { uri: item.user.profilePictureURL }

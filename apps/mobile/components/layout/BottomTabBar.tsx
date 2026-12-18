@@ -10,6 +10,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSegments } from "expo-router";
 import Animated, { withSpring, withTiming } from "react-native-reanimated";
+import * as Haptics from "expo-haptics";
 import useUserStore from "@/core/userState";
 import AnimatedTabIcon from "./AnimatedTabIcon";
 
@@ -23,6 +24,7 @@ const TAB_ORDER = ["index", "hub", "chat", "rewards", "profile"];
 
 const BottomTabBar: React.FC<BottomTabBarProps> = ({ onTabPress }) => {
   const theme = useUserStore((s) => s.theme);
+  const streakModalVisible = useUserStore((s) => s.streakModalVisible);
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
   const insets = useSafeAreaInsets();
   const segments = useSegments();
