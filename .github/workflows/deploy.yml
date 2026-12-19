@@ -1,15 +1,19 @@
 name: deploy
 
-# Manual only: Actions > deploy > Run workflow. Runs deploy/scripts/deploy.sh
-# on the VPS over SSH for the selected branch's commit.
+# Manual only: Actions > deploy > Run workflow. Deploys the selected branch's
+# commit on the VPS as the unprivileged `edulearn` user.
 # Refuses to deploy a commit whose `ci-ok` check has not passed.
 #
-# Repository secrets:
+# The key may log in only as `edulearn`, and only to run
+# deploy/scripts/ci-deploy.sh, which accepts nothing but a commit SHA. In
+# ~edulearn/.ssh/authorized_keys:
+#   restrict,command="/home/edulearn/edulearn/deploy/scripts/ci-deploy.sh" ssh-ed25519 AAAA... github-actions
+# Never give this workflow a key for root, `deploy` or any other user.
+#
+# Repository (production environment) secrets:
 #   DEPLOY_HOST         VPS hostname or IP
-#   DEPLOY_USER         SSH user in the docker group
-#   DEPLOY_SSH_KEY      private key for that user
+#   DEPLOY_SSH_KEY      private key restricted as above
 #   DEPLOY_KNOWN_HOSTS  output of `ssh-keyscan <host>`
-#   DEPLOY_PATH         checkout location on the VPS, e.g. /srv/edulearn
 on:
   workflow_dispatch:
 
@@ -40,15 +44,14 @@ jobs:
       - name: Deploy over SSH
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           DEPLOY_REF: ${{ github.sha }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          ssh -i ~/.ssh/id_deploy -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" \
-            "cd '$DEPLOY_PATH' && ./deploy/scripts/deploy.sh '$DEPLOY_REF'" </dev/null
+          # The forced command on the server reads the SHA as the SSH command.
+          ssh -i ~/.ssh/id_deploy -o BatchMode=yes -o IdentitiesOnly=yes \
+            "edulearn@$DEPLOY_HOST" "$DEPLOY_REF" </dev/null
