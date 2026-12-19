@@ -1,0 +1,11 @@
+# User unit: install with deploy/scripts/install-user-units.sh as edulearn.
+[Unit]
+Description=Dump the edulearn database to ~/backups
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/edulearn/deploy/scripts/backup.sh
+Nice=10
+IOSchedulingClass=idle
