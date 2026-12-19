@@ -24,7 +24,7 @@ dc() {
 # root and never through the host's root daemon, which belongs to another
 # tenant.
 (( EUID != 0 )) || die "run as the edulearn user, not root"
-export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$EUID}"
+export XDG_RUNTIME_DIR="/run/user/$EUID"
 export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/docker.sock"
 unset DOCKER_CONTEXT
 [[ -S "$XDG_RUNTIME_DIR/docker.sock" ]] \

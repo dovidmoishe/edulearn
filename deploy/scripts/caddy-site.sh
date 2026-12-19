@@ -56,7 +56,7 @@ validate() {
   while IFS= read -r kv; do env_args+=(-e "$kv"); done \
     < <(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$container" | grep -E '^[A-Z_]*DOMAIN[A-Z_]*=' || true)
   while IFS='|' read -r src dst; do
-    [[ "$dst" == /etc/caddy/Caddyfile || "$dst" == /data || "$dst" == /config ]] && continue
+    [[ -z "$src" || -z "$dst" || "$dst" == /etc/caddy/Caddyfile || "$dst" == /data || "$dst" == /config ]] && continue
     mounts+=(-v "$src:$dst:ro")
   done < <(docker inspect -f '{{range .Mounts}}{{if eq .Type "bind"}}{{.Source}}|{{.Destination}}{{println}}{{end}}{{end}}' "$container")
   docker run --rm --network none "${env_args[@]}" "${mounts[@]}" -v "$candidate:/etc/caddy/Caddyfile:ro" \

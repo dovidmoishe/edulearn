@@ -4,7 +4,7 @@
 set -Eeuo pipefail
 (( EUID != 0 )) || { echo "run as the edulearn user, not root" >&2; exit 1; }
 src="$(cd "$(dirname "${BASH_SOURCE[0]}")/../systemd" && pwd)"
-export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$EUID}"
+export XDG_RUNTIME_DIR="/run/user/$EUID"
 dest="$HOME/.config/systemd/user"
 install -d -m 0700 "$dest"
 install -m 0644 "$src"/edulearn-backup.service "$src"/edulearn-backup.timer "$dest/"

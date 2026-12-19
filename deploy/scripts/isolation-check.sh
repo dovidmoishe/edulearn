@@ -68,7 +68,9 @@ reach 1.1.1.1 443 && pass "internet reachable (1.1.1.1:443)" || bad "internet un
 
 log "outbound connections from a container"
 if docker image inspect edulearn-api:latest >/dev/null 2>&1; then
-  out="$(docker run --rm --network edulearn_edge --cap-drop ALL --security-opt no-new-privileges \
+  network=edulearn_edge
+  docker network inspect "$network" >/dev/null 2>&1 || network=bridge
+  out="$(docker run --rm --network "$network" --cap-drop ALL --security-opt no-new-privileges \
     --entrypoint node edulearn-api:latest -e '
       const net = require("net");
       const targets = process.argv.slice(1);
