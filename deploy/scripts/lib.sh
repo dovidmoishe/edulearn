@@ -6,7 +6,11 @@ DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_DIR="$(cd "$DEPLOY_DIR/.." && pwd)"
 # Must match the postgres image in compose.yaml so dump and restore versions agree.
 PG_IMAGE="postgres:17-bookworm"
-APP_SERVICES=(api web admin)
+# admin runs only when deploy/.env enables its compose profile.
+APP_SERVICES=(api web)
+if grep -Eq '^COMPOSE_PROFILES=.*\badmin\b' "$DEPLOY_DIR/.env" 2>/dev/null; then
+  APP_SERVICES+=(admin)
+fi
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }

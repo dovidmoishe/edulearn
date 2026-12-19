@@ -9,7 +9,7 @@ in it may reach Oren's containers, files or Docker daemon.
                         │  site block from deploy/caddy/edulearn.caddy
                         ▼  172.18.0.1:38000-38002 (oren_oren gateway; ufw: that network only)
  ┌──────────── user `edulearn`, rootless Docker, user-1007.slice (5 GB, 1.5 CPU) ──────────┐
- │  web :3000 ◄─38000    api :3001 ◄─38001    admin :3002 ◄─38002                         │
+ │  web :3000 ◄─38000    api :3001 ◄─38001    admin :3002 ◄─38002 (off by default)        │
  │         network edge (internet egress)  │  network backend (internal: no route out)    │
  │                                   postgres 17, redis 7                                 │
  └────────────────────────────────────────────────────────────────────────────────────────┘
@@ -43,6 +43,7 @@ other bridges, so they cannot reach edulearn.
 | `deploy/host/` | Root-owned host pieces: egress rules, slice limits, cgroup delegation |
 | `deploy/systemd/` | edulearn's user units (daily backup timer) |
 | `deploy/scripts/host-setup.sh` | One-time host setup, as root |
+| `deploy/scripts/caddy-site.sh` | Adds or removes the block in Oren's Caddyfile safely, as root |
 | `deploy/scripts/init-secrets.sh` | Creates the env files and generates local secrets |
 | `deploy/scripts/deploy.sh` | Build and (re)start; `rollback.sh` goes back one release |
 | `deploy/scripts/backup.sh` | Database dump with rotation (run by the timer) |
@@ -57,8 +58,11 @@ On the server, everything lives in `/home/edulearn` (`0700`): the checkout in
 
 ## 1. Host setup (root, once)
 
+Root runs scripts only from its own checkout, never from `~edulearn`, which
+the edulearn user can change.
+
 ```sh
-git clone https://github.com/dovidmoishe/edulearn.git /root/edulearn-setup
+git clone -b main https://github.com/dovidmoishe/edulearn.git /root/edulearn-setup
 bash /root/edulearn-setup/deploy/scripts/host-setup.sh
 ```
 
@@ -114,20 +118,26 @@ SHA. Never give the workflow a root or `deploy` key.
 
 ## 4. The Caddy block in Oren's proxy (root)
 
-Oren's `deploy-production.yml` overwrites `/opt/oren/Caddyfile` from the
-oren-finance repository on every deploy, so the block must also live in that
-repository (see the deploy report). To add it by hand:
+`deploy/caddy/edulearn.caddy` serves `edulearn.fun` (with `www` redirected),
+`api.edulearn.fun` and `mobile.edulearn.fun`. Admin is not served from here.
+Add it, from root's checkout:
 
 ```sh
-cp -p /opt/oren/Caddyfile /opt/oren/backups/Caddyfile.pre-edulearn-$(date -u +%Y%m%dT%H%M%SZ)
-{ printf '\n'; cat deploy/caddy/edulearn.caddy; } >> /opt/oren/Caddyfile
-docker exec oren-caddy-1 caddy validate --config /etc/caddy/Caddyfile \
-  && docker exec oren-caddy-1 caddy reload --config /etc/caddy/Caddyfile
+cd /root/edulearn-setup && git pull
+deploy/scripts/caddy-site.sh check    # validate in a throwaway container only
+deploy/scripts/caddy-site.sh apply    # back up, write, validate, reload
+deploy/scripts/caddy-site.sh remove   # take it out again
 ```
 
-If validation fails, copy the backup back. Check `https://oren.finance`,
-`https://api.oren.finance/api/health` and `https://admin.oren.finance` before
-and after.
+`apply` backs up `/opt/oren/Caddyfile` to `/opt/oren/backups/`. It records
+Oren's sites (oren.finance, its API health, admin, docs, www) before and
+after, and restores the backup if validation, the reload or any of those
+answers change.
+
+Oren's `deploy-production.yml` overwrites `/opt/oren/Caddyfile` from the
+oren-finance repository on every Oren deploy, and that removes the block.
+Until oren-finance imports it (see the deploy report), rerun
+`caddy-site.sh apply` after each Oren deploy.
 
 ## 5. Cutover from Vercel, Railway and Supabase
 
@@ -140,8 +150,9 @@ data in Supabase Postgres. Moving it:
    `deploy/scripts/migrate-from-supabase.sh`. It dumps `public` and `drizzle`
    from the Session pooler URL, restores them in one transaction and compares
    row counts.
-4. Add the Caddy block(s), then point the A records at the VPS. Caddy gets
-   certificates once DNS resolves here.
+4. Point the A records for `edulearn.fun`, `www`, `api` and `mobile` at the
+   VPS, then run `caddy-site.sh apply`. Caddy gets certificates once DNS
+   resolves here.
 5. Check sign-in on web and mobile, and watch `docker compose logs -f api`.
 
 ## Everyday operations (as edulearn, in `~/edulearn/deploy`)

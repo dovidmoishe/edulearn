@@ -23,6 +23,7 @@ main() {
   esac
 
   require_files .env env/api.env env/web.env env/admin.env
+  log "services: ${APP_SERVICES[*]}"
 
   if (( pull )); then
     if ! git -C "$REPO_DIR" diff --quiet || ! git -C "$REPO_DIR" diff --cached --quiet; then

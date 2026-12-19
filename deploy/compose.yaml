@@ -56,8 +56,11 @@ services:
       start_period: 30s
       retries: 3
 
+  # Off unless COMPOSE_PROFILES=admin is set in deploy/.env: admin.edulearn.fun
+  # is not served from this host.
   admin:
     <<: *hardening
+    profiles: ["admin"]
     image: edulearn-admin:latest
     build:
       context: ..

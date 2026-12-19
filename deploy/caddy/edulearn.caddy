@@ -25,3 +25,22 @@ edulearn.fun {
 	request_header -X-Middleware-Subrequest
 	reverse_proxy 172.18.0.1:38000
 }
+
+# API, also used by the mobile app. mobile.edulearn.fun serves deep links from
+# the same API, which routes on the Host header.
+api.edulearn.fun, mobile.edulearn.fun {
+	encode zstd gzip
+	request_body {
+		# Multipart uploads are capped at 10 MB by the API itself.
+		max_size 12MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+		-X-Powered-By
+	}
+	reverse_proxy 172.18.0.1:38001
+}
