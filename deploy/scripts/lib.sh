@@ -16,6 +16,26 @@ dc() {
   docker compose --project-directory "$DEPLOY_DIR" -f "$DEPLOY_DIR/compose.yaml" "$@"
 }
 
+# The stack runs only in the edulearn user's rootless Docker daemon. Never as
+# root and never through the host's root daemon, which belongs to another
+# tenant.
+(( EUID != 0 )) || die "run as the edulearn user, not root"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$EUID}"
+export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/docker.sock"
+unset DOCKER_CONTEXT
+[[ -S "$XDG_RUNTIME_DIR/docker.sock" ]] \
+  || die "no rootless Docker socket at $XDG_RUNTIME_DIR/docker.sock (systemctl --user start docker)"
+[[ "$(docker info -f '{{.SecurityOptions}}' 2>/dev/null)" == *rootless* ]] \
+  || die "the Docker daemon at $DOCKER_HOST is not rootless; refusing to continue"
+
+# Where edulearn publishes its ports: written by host-setup.sh as root.
+NETWORK_ENV="${EDULEARN_NETWORK_ENV:-/etc/edulearn/network.env}"
+[[ -r "$NETWORK_ENV" ]] || die "missing $NETWORK_ENV (run deploy/scripts/host-setup.sh as root)"
+BIND_ADDR="$(sed -n 's/^BIND_ADDR=//p' "$NETWORK_ENV")"
+[[ "$BIND_ADDR" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ && "$BIND_ADDR" != 0.0.0.0 ]] \
+  || die "BIND_ADDR in $NETWORK_ENV must be one specific IPv4 address"
+export BIND_ADDR
+
 require_files() {
   local f
   for f in "$@"; do

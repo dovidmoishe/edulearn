@@ -1,0 +1,27 @@
+# edulearn.fun: a separate tenant served by this Caddy. Source of truth:
+# deploy/caddy/edulearn.caddy in the edulearn repository.
+# Upstreams are ports the edulearn user's rootless Docker publishes only on
+# the oren_oren gateway (172.18.0.1); ufw lets only that network reach them.
+# Self-contained: it uses no snippet from the surrounding Caddyfile.
+www.edulearn.fun {
+	redir https://edulearn.fun{uri} 308
+}
+
+edulearn.fun {
+	encode zstd gzip
+	request_body {
+		max_size 10MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Content-Security-Policy "frame-ancestors 'none'"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+		-X-Powered-By
+	}
+	# Next.js trusts this internal header (CVE-2025-29927); no client may send it.
+	request_header -X-Middleware-Subrequest
+	reverse_proxy 172.18.0.1:38000
+}
