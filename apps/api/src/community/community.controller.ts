@@ -281,6 +281,9 @@ export class CommunityController {
     }
 
     await this.communityService.removeMemberFromCommunity(userId, communityId);
+    await this.realtimePublisher
+      .removeUserFromCommunityRoom(communityId, userId)
+      .catch(() => undefined);
     return { message: 'Member removed successfully' };
   }
 

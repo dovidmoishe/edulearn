@@ -79,6 +79,8 @@ export class RealtimeGateway
       await resolveAccountId(payload);
       const userId = payload.sub as string;
       client.userId = userId;
+      (client.data as { userId?: string }).userId = userId;
+      this.disconnectWhenTokenExpires(client, payload.exp);
       const resolvedName = await this.communityService
         .getDisplayNameForSocket(userId)
         .catch(() => null);
@@ -99,6 +101,24 @@ export class RealtimeGateway
       this.logger.error(`Connection error for client ${client.id}:`, error);
       client.disconnect();
     }
+  }
+
+  // A socket stays authorised only as long as the token it connected with.
+  // The app reconnects with a fresh token when the server drops it.
+  private disconnectWhenTokenExpires(
+    client: AuthenticatedSocket,
+    exp: unknown,
+  ) {
+    if (typeof exp !== 'number') return;
+    const msUntilExpiry = exp * 1000 - Date.now();
+    // setTimeout overflows past ~24.8 days; Supabase tokens last an hour.
+    const delay = Math.min(Math.max(msUntilExpiry, 0), 2 ** 31 - 1);
+    const timer = setTimeout(() => {
+      this.logger.log(`Client ${client.id} token expired; disconnecting`);
+      client.disconnect(true);
+    }, delay);
+    timer.unref?.();
+    client.once('disconnect', () => clearTimeout(timer));
   }
 
   async handleDisconnect(client: AuthenticatedSocket) {

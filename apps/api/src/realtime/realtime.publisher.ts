@@ -23,6 +23,21 @@ export class RealtimePublisherService {
       .emit(eventName, payload);
   }
 
+  /** Takes a removed member's open sockets out of the community's room. */
+  async removeUserFromCommunityRoom(
+    communityId: string,
+    userId: string,
+  ): Promise<void> {
+    if (!this.server) return;
+    const roomName = this.getCommunityRoomName(communityId);
+    const sockets = await this.server.in(roomName).fetchSockets();
+    for (const socket of sockets) {
+      if ((socket.data as { userId?: string }).userId === userId) {
+        socket.leave(roomName);
+      }
+    }
+  }
+
   getCommunityRoomName(communityId: string): string {
     return `community:${communityId}`;
   }
