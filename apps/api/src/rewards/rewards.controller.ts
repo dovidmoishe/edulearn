@@ -53,7 +53,9 @@ export class RewardsController {
     }
   }
 
+  // Mints from the admin wallet; only the admin app may call it.
   @Post('claim/admin')
+  @UseGuards(AdminApiKeyGuard)
   async claimRewardAdmin(
     @Request() req,
     @Body() data: { userId: string; rewardId: string },
@@ -149,6 +151,7 @@ export class RewardsController {
   }
 
   @Post('award')
+  @UseGuards(AdminApiKeyGuard)
   async awardRewardToUser(@Body() data: { userId: string; rewardId: string }) {
     if (!data.userId || !data.rewardId) {
       throw new BadRequestException('User ID and reward ID are required');
