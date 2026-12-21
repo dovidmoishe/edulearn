@@ -140,17 +140,16 @@ export default function PublicQuizDetailScreen() {
   useEffect(() => {
     if (quizCompleted || !timerStarted) return;
     const timer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          void handleFinishRef.current?.();
-          return 0;
-        }
-        return prev - 1;
-      });
+      setTimeLeft((prev) => Math.max(prev - 1, 0));
     }, 1000);
     return () => clearInterval(timer);
   }, [quizCompleted, timerStarted]);
+
+  useEffect(() => {
+    if (timerStarted && timeLeft === 0 && !quizCompleted) {
+      void handleFinishRef.current?.();
+    }
+  }, [timerStarted, timeLeft, quizCompleted]);
 
   const selectAnswer = useCallback(
     (option: string) => {
