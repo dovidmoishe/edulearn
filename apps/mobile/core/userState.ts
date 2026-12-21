@@ -15,11 +15,15 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import useActivityStore from "./activityState";
+import useAgentStore from "./agentStore";
 import useChatStore from "./chatState";
 import useCommunityStore from "./communityState";
+import useFlashCardStore from "./flashCardState";
 import useLeaderboardStore from "./leaderboardState";
 import useMobileStore from "./mobileStore";
 import useNotificationsStore from "./notificationsState";
+import useChatQuizStore from "./quizState";
+import usePublicQuizStore from "./quizStore";
 import useReferralStore from "./referralState";
 import useRewardsStore from "./rewardsState";
 import useRoadmapStore from "./roadmapState";
@@ -123,6 +127,25 @@ const calculateAndUpdateStreak = async (
     await userService.updateUserStreak(user.id, fallbackStreak);
     return fallbackStreak;
   }
+};
+
+/** Clears every store that holds data belonging to the signed-in user. */
+const resetUserScopedStores = () => {
+  syncEddyXpWidgetFromUser(null);
+  useChatStore.getState().resetState();
+  useRewardsStore.getState().resetState();
+  useSocialStore.getState().resetState();
+  useMobileStore.getState().resetRealtime();
+  useCommunityStore.getState().resetState();
+  useRoadmapStore.getState().resetState();
+  useActivityStore.getState().resetState();
+  useLeaderboardStore.getState().resetState();
+  useNotificationsStore.getState().resetState();
+  useReferralStore.getState().resetState();
+  useFlashCardStore.getState().resetState();
+  useAgentStore.getState().resetState();
+  usePublicQuizStore.getState().resetState();
+  useChatQuizStore.getState().clearQuiz();
 };
 
 const useUserStore = create<UserState>((set, get) => ({
@@ -324,25 +347,16 @@ const useUserStore = create<UserState>((set, get) => ({
     try {
       await supabase.auth.signOut();
       await AsyncStorage.removeItem("isReviewer");
+    } catch {
+      // Clear local state even when the sign-out request fails offline.
+    } finally {
       set({
         user: null,
         walletBalance: null,
         isLoading: false,
         walletBalanceLoading: false,
       });
-      syncEddyXpWidgetFromUser(null);
-      useChatStore.getState().resetState();
-      useRewardsStore.getState().resetState();
-      useSocialStore.getState().resetState();
-      useMobileStore.getState().resetRealtime();
-      useCommunityStore.getState().resetState();
-      useRoadmapStore.getState().resetState();
-      useActivityStore.getState().resetState();
-      useLeaderboardStore.getState().resetState();
-      useNotificationsStore.getState().resetState();
-      useReferralStore.getState().resetState();
-    } catch {
-      //console.error("Logout failed:", error);
+      resetUserScopedStores();
     }
   },
 
@@ -365,17 +379,7 @@ const useUserStore = create<UserState>((set, get) => ({
         walletBalanceLoading: false,
         theme: "light",
       });
-      syncEddyXpWidgetFromUser(null);
-      useChatStore.getState().resetState();
-      useRewardsStore.getState().resetState();
-      useSocialStore.getState().resetState();
-      useMobileStore.getState().resetRealtime();
-      useCommunityStore.getState().resetState();
-      useRoadmapStore.getState().resetState();
-      useActivityStore.getState().resetState();
-      useLeaderboardStore.getState().resetState();
-      useNotificationsStore.getState().resetState();
-      useReferralStore.getState().resetState();
+      resetUserScopedStores();
     } catch (error) {
       //console.error("Clear all user data failed:", error);
       throw error;
