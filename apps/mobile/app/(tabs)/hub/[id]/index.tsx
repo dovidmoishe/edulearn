@@ -43,6 +43,8 @@ import {
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSharedValue } from "react-native-reanimated";
 
+const NO_MEMBERS: CommunityMember[] = [];
+
 const Room = () => {
   const { id } = useLocalSearchParams<{ id: string }>();
   const communityId = Array.isArray(id) ? id[0] : (id ?? "");
@@ -59,7 +61,9 @@ const Room = () => {
     communityId ? state.roomRealtimeByCommunityId[communityId] : undefined,
   );
   const communityMembersRows = useCommunityStore((state) =>
-    communityId ? (state.communityMembersByCommunityId[communityId] ?? []) : [],
+    communityId
+      ? (state.communityMembersByCommunityId[communityId] ?? NO_MEMBERS)
+      : NO_MEMBERS,
   );
   const isInitialLoading = useCommunityStore((state) =>
     communityId
