@@ -26,6 +26,12 @@
       "extends": "base",
       "autoIncrement": true,
       "channel": "production"
+    },
+    "dapp-store": {
+      "extends": "production",
+      "android": {
+        "buildType": "apk"
+      }
     }
   },
   "submit": {

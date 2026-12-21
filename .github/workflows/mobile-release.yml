@@ -2,32 +2,32 @@ name: mobile release
 
 # Ships the Android app to the Solana dApp Store when a GitHub release tagged
 # `mobile-v<version>` is published, for example `mobile-v2.6.0`. The tag must
-# match `version` in apps/mobile/app.config.js, and `android.versionCode` there
-# must be higher than the live dApp Store release.
+# match `version` in apps/mobile/app.config.js.
 #
-# Run it by hand (Actions > mobile release > Run workflow) to build, sign and
-# validate the selected branch without submitting. Manual runs only work once
-# this file is on the default branch. Set the repository variable
-# DAPP_STORE_DRY_RUN to `true` to make releases dry runs too.
+# EAS builds the APK with the `dapp-store` profile in apps/mobile/eas.json
+# (production settings, APK output) and signs it with the keystore EAS manages
+# for the app, the key of the live dApp Store release. EAS raises versionCode
+# for every build, so it never needs a manual bump.
 #
-# The build job runs the app's whole toolchain (npm packages, Gradle plugins)
-# and has no secrets. Only the publish job, which runs nothing but
-# dovidmoishe/dapp-store-publish and the Android SDK's signing tools, gets them.
+# Run it by hand (Actions > mobile release > Run workflow) to build and
+# validate without submitting. Manual runs only work once this file is on the
+# default branch. Set the repository variable DAPP_STORE_DRY_RUN to `true` to
+# make releases dry runs too.
 #
-# Repository variables (public values compiled into the app):
-#   EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON, EXPO_PUBLIC_API_BASE_URL
-# Optional: DAPP_STORE_LIVE_VERSION_CODE, the live release's versionCode.
+# The build job installs npm packages, so it gets only the Expo token. The
+# publish job runs nothing but dovidmoishe/dapp-store-publish and holds the
+# store secrets.
 #
-# Secrets of the `dapp-store` environment (restrict it to `mobile-v*` tags and
-# require a reviewer):
-#   ANDROID_KEYSTORE_BASE64     the keystore of the live dApp Store release,
-#                               base64-encoded (download it with
-#                               `eas credentials -p android`)
-#   ANDROID_KEYSTORE_PASSWORD   its password
-#   ANDROID_KEY_ALIAS           the key alias
-#   ANDROID_KEY_PASSWORD        the key password
+# Secrets of the `eas` environment:
+#   EXPO_TOKEN                  access token for the Expo account that owns
+#                               the project (it can start signed builds)
+# Secrets of the `dapp-store` environment:
 #   DAPP_STORE_API_KEY          publisher portal API key
 #   DAPP_STORE_SIGNER_KEYPAIR   Solana keypair (id.json) holding >= 0.016 SOL
+# Restrict both environments to `mobile-v*` tags and require a reviewer.
+#
+# Optional repository variable: DAPP_STORE_LIVE_VERSION_CODE, the live
+# release's versionCode, so a stale build fails before submitting.
 on:
   release:
     types: [published]
@@ -43,14 +43,13 @@ jobs:
   build:
     if: ${{ github.event_name != 'release' || startsWith(github.event.release.tag_name, 'mobile-v') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120 # includes time in the EAS queue
+    environment: eas
     permissions:
       contents: read
-    env:
-      CI: true
-      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
-      EXPO_PUBLIC_SUPABASE_ANON: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON }}
-      EXPO_PUBLIC_API_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL }}
+    defaults:
+      run:
+        working-directory: apps/mobile
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,19 +59,10 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - name: Check the app settings
-        run: |
-          for name in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_ANON EXPO_PUBLIC_API_BASE_URL; do
-            if [[ -z "${!name}" ]]; then
-              echo "::error::Set the repository variable $name"
-              exit 1
-            fi
-          done
       - name: Install
         run: pnpm install --frozen-lockfile --filter "mobile..."
       - name: Check the tag matches the app version
         if: ${{ github.event_name == 'release' }}
-        working-directory: apps/mobile
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: |
@@ -81,17 +71,24 @@ jobs:
             echo "::error::Tag $TAG does not match app version $version (expected mobile-v$version)"
             exit 1
           fi
-      - name: Generate the Android project
-        working-directory: apps/mobile
-        run: npx expo prebuild --platform android --no-install
-      # Seeker and Saga are arm64 phones; one ABI keeps the APK small.
-      - name: Build the release APK
-        working-directory: apps/mobile/android
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+      - name: Build on EAS
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@28.5.0 build --platform android --profile dapp-store --non-interactive --json > "$RUNNER_TEMP/builds.json"
+      - name: Download the APK
+        run: |
+          url="$(jq -r '.[0].artifacts.buildUrl // empty' "$RUNNER_TEMP/builds.json")"
+          if [[ "$url" != https://*.apk ]]; then
+            echo '::error::The EAS build has no APK. Check "buildType": "apk" in the dapp-store profile.'
+            exit 1
+          fi
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/app.apk" "$url"
+          jq -r '.[0] | "EAS build `\(.id)`: profile \(.buildProfile), version \(.appVersion) (\(.appBuildVersion)), commit `\(.gitCommitHash)`"' \
+            "$RUNNER_TEMP/builds.json" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apk
-          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          path: ${{ runner.temp }}/app.apk
           if-no-files-found: error
           retention-days: 7
 
@@ -107,23 +104,17 @@ jobs:
         with:
           name: apk
           path: apk
-      # Expo signs release builds with the debug key; the action re-signs with
-      # the dApp Store key, then submits the update.
+      # The APK arrives signed by EAS; the action prints its certificate's
+      # SHA-256 and submits the update.
       - id: dapp-store
-        uses: dovidmoishe/dapp-store-publish@5c2138fb739f57fb8a979b481d764ec9387d3374
+        uses: dovidmoishe/dapp-store-publish@836cd55c0b7a60678b7f54e77e721a2a2e9aa657
         with:
-          apk-path: apk/app-release.apk
-          keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          keystore-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          key-alias: ${{ secrets.ANDROID_KEY_ALIAS }}
-          key-password: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          apk-path: apk/app.apk
           api-key: ${{ secrets.DAPP_STORE_API_KEY }}
           signer-keypair: ${{ secrets.DAPP_STORE_SIGNER_KEYPAIR }}
-          # Optional: the live versionCode, so a release that forgot to bump it
-          # fails before submitting.
           previous-version-code: ${{ vars.DAPP_STORE_LIVE_VERSION_CODE }}
           dry-run: ${{ github.event_name != 'release' || vars.DAPP_STORE_DRY_RUN == 'true' }}
-      - name: Attach the signed APK to the release
+      - name: Attach the APK to the release
         if: ${{ github.event_name == 'release' && vars.DAPP_STORE_DRY_RUN != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
