@@ -28,7 +28,7 @@ const BottomTabBar: React.FC<BottomTabBarProps> = ({ onTabPress }) => {
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
   const insets = useSafeAreaInsets();
   const segments = useSegments();
-  const isChatTab = segments.includes("chat");
+  const isChatTab = (segments as string[]).includes("chat");
 
   useEffect(() => {
     const keyboardDidShowListener = Keyboard.addListener(
