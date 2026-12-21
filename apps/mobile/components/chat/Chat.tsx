@@ -109,6 +109,15 @@ type Props = {
   chatId: string;
 };
 
+// The app takes credits off optimistically when a message is sent; the server
+// only charges once the model starts answering. Reload the real balance after
+// each reply so failed sends don't leave the balance short.
+const syncCreditsFromServer = async () => {
+  try {
+    await useUserStore.getState().refreshUserFromServer();
+  } catch {}
+};
+
 const Chat = ({ title, initialMessages = [], chatId }: Props) => {
   const deleteChat = useChatStore((s) => s.deleteChat);
   const addMessage = useChatStore((s) => s.addMessage);
@@ -558,6 +567,7 @@ const Chat = ({ title, initialMessages = [], chatId }: Props) => {
               syncMessagesToStore(chatId, messagesRef.current);
               refreshChatList();
             });
+            void syncCreditsFromServer();
           },
           (error: Error) => {
             setInputText(textToSend);
@@ -579,6 +589,7 @@ const Chat = ({ title, initialMessages = [], chatId }: Props) => {
               "Error",
               error.message || "Failed to generate response. Please try again.",
             );
+            void syncCreditsFromServer();
           },
         );
 
@@ -603,6 +614,7 @@ const Chat = ({ title, initialMessages = [], chatId }: Props) => {
           "Error",
           error.message || "Failed to start streaming. Please try again.",
         );
+        void syncCreditsFromServer();
         requestAnimationFrame(() => {
           scrollMessageToEnd({ animated: true, closeKeyboard: true });
         });
