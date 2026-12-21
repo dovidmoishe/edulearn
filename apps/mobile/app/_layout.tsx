@@ -154,49 +154,8 @@ export default function RootLayout() {
     };
 
     const handleDeepLink = async (url: string) => {
-      if (isAuthCallbackUrl(url)) {
-        await new Promise((resolve) => setTimeout(resolve, 500));
-
-        const {
-          data: { session },
-          error,
-        } = await supabase.auth.getSession();
-
-        if (error) {
-          return;
-        }
-
-        if (session && session.user.app_metadata?.provider === "google") {
-          const API_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
-
-          try {
-            const response = await fetch(`${API_URL}auth/oauth/callback`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                supabaseUserId: session.user.id,
-                email: session.user.email,
-                name: session.user.user_metadata?.full_name || "",
-                provider: "google",
-                providerId: session.user.id,
-              }),
-            });
-
-            if (!response.ok) {
-              throw new Error("OAuth callback failed");
-            }
-
-            const { isNewUser, needsUsername } = await response.json();
-
-            if (needsUsername) {
-              router.push("/auth/setupUsername" as any);
-            } else {
-              router.push("/(tabs)");
-            }
-          } catch (err) {}
-        }
-        return;
-      }
+      // OAuthButtons completes OAuth through the auth session result.
+      if (isAuthCallbackUrl(url)) return;
 
       const intent = parseDeepLinkIntent(url);
       if (!intent) return;

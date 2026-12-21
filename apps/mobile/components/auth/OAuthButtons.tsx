@@ -56,10 +56,10 @@ export default function OAuthButtons({ onLoadingChange }: OAuthButtonsProps) {
       const { isNewUser, needsUsername } = await response.json();
 
       if (needsUsername) {
-        router.push("/auth/setupUsername" as any);
+        router.replace("/auth/setupUsername" as any);
       } else {
         await useUserStore.getState().setUserAsync();
-        router.push("/(tabs)");
+        router.dismissTo("/(tabs)");
       }
     } catch (error) {
       Alert.alert(
@@ -93,9 +93,15 @@ export default function OAuthButtons({ onLoadingChange }: OAuthButtonsProps) {
         );
 
         if (result.type === "success" && result.url) {
+          // Supabase's implicit flow returns tokens in the URL fragment;
+          // fall back to the query string for older redirects.
           const url = new URL(result.url);
-          const accessToken = url.searchParams.get("access_token");
-          const refreshToken = url.searchParams.get("refresh_token");
+          const params = new URLSearchParams(url.hash.replace(/^#/, ""));
+          const accessToken =
+            params.get("access_token") ?? url.searchParams.get("access_token");
+          const refreshToken =
+            params.get("refresh_token") ??
+            url.searchParams.get("refresh_token");
 
           if (accessToken) {
             const { data: sessionData, error: sessionError } =
