@@ -1,7 +1,7 @@
 import BackButton from "@/components/common/backButton";
 import useRoadmapStore from "@/core/roadmapState";
 import useUserStore from "@/core/userState";
-import { useNotifications } from "@/hooks/useNotifications";
+import { NotificationService } from "@/services/notification.service";
 import { UserService } from "@/services/auth.service";
 import { router } from "expo-router";
 import React, { useState } from "react";
@@ -20,7 +20,6 @@ const Identity = (_props: Props) => {
   const [learningGoal, setLearningGoal] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
   const { user, setUser, theme } = useUserStore();
-  const { scheduleNotification } = useNotifications();
   const userService = new UserService();
   const { fetchRoadmaps } = useRoadmapStore();
 
@@ -58,7 +57,7 @@ const Identity = (_props: Props) => {
         const { roadmaps } = useRoadmapStore.getState();
 
         if (roadmaps.length > 0) {
-          await scheduleNotification(
+          await NotificationService.scheduleNotification(
             "Your roadmap has been generated",
             "You are now ready to start your learning journey",
             {

@@ -30,6 +30,68 @@ const initializeDailyReminderSafely = async () => {
   }
 };
 
+// A notification tapped while the app was closed is opened after the splash
+// screen routes into the app, so its redirect cannot replace the target.
+let pendingLaunchNotification: NotificationData | null = null;
+
+export function takePendingLaunchNotification(): NotificationData | null {
+  const data = pendingLaunchNotification;
+  pendingLaunchNotification = null;
+  return data;
+}
+
+export function openNotificationTarget(data: NotificationData) {
+  const quizIdFromUrl = data.url ? extractPublicQuizIdFromUrl(data.url) : null;
+  if (quizIdFromUrl) {
+    router.push({
+      pathname: "/(tabs)/quizzes/[id]",
+      params: { id: quizIdFromUrl },
+    } as any);
+    return;
+  }
+
+  if (data.screen) {
+    switch (data.screen) {
+      case "publicQuiz":
+      case "quizPublic":
+        if (data.quizId || data.id) {
+          router.push({
+            pathname: "/(tabs)/quizzes/[id]",
+            params: { id: data.quizId ?? data.id },
+          } as any);
+        }
+        break;
+      case "quiz":
+        if (data.quizId || data.id) {
+          router.push({
+            pathname: "/(tabs)/quizzes/[id]",
+            params: { id: data.quizId ?? data.id },
+          } as any);
+        } else {
+          router.push("/quiz");
+        }
+        break;
+      case "leaderboard":
+        router.push("/leaderboard");
+        break;
+      case "profile":
+        router.push("/(tabs)/profile");
+        break;
+      case "nft":
+        if (data.id) {
+          router.push(`/nft/${data.id}`);
+        }
+        break;
+      case "roadmap":
+        if (data.id) {
+          router.push(`/roadmaps/${data.id}`);
+        }
+        break;
+      default:
+    }
+  }
+}
+
 export function useNotifications() {
   const userId = useUserStore((s) => s.user?.id);
   const [expoPushToken, setExpoPushToken] = useState<string | null>(null);
@@ -49,15 +111,16 @@ export function useNotifications() {
       Notifications.addNotificationResponseReceivedListener((response) => {
         const data = response.notification.request.content
           .data as NotificationData;
-        handleNotificationNavigation(data);
+        openNotificationTarget(data);
       });
 
-    Notifications.getLastNotificationResponseAsync().then((response) => {
-      const data = response?.notification.request.content.data as
-        | NotificationData
-        | undefined;
-      if (data) handleNotificationNavigation(data);
-    });
+    const launchResponse = Notifications.getLastNotificationResponse();
+    if (launchResponse) {
+      // Clear it so the same tap is not replayed on every cold start.
+      Notifications.clearLastNotificationResponse();
+      pendingLaunchNotification = launchResponse.notification.request.content
+        .data as NotificationData;
+    }
 
     return () => {
       notificationListener.current?.remove();
@@ -134,60 +197,6 @@ export function useNotifications() {
       cancelled = true;
     };
   }, [userId]);
-
-  const handleNotificationNavigation = (data: NotificationData) => {
-    const quizIdFromUrl = data.url
-      ? extractPublicQuizIdFromUrl(data.url)
-      : null;
-    if (quizIdFromUrl) {
-      router.push({
-        pathname: "/(tabs)/quizzes/[id]",
-        params: { id: quizIdFromUrl },
-      } as any);
-      return;
-    }
-
-    if (data.screen) {
-      switch (data.screen) {
-        case "publicQuiz":
-        case "quizPublic":
-          if (data.quizId || data.id) {
-            router.push({
-              pathname: "/(tabs)/quizzes/[id]",
-              params: { id: data.quizId ?? data.id },
-            } as any);
-          }
-          break;
-        case "quiz":
-          if (data.quizId || data.id) {
-            router.push({
-              pathname: "/(tabs)/quizzes/[id]",
-              params: { id: data.quizId ?? data.id },
-            } as any);
-          } else {
-            router.push("/quiz");
-          }
-          break;
-        case "leaderboard":
-          router.push("/leaderboard");
-          break;
-        case "profile":
-          router.push("/(tabs)/profile");
-          break;
-        case "nft":
-          if (data.id) {
-            router.push(`/nft/${data.id}`);
-          }
-          break;
-        case "roadmap":
-          if (data.id) {
-            router.push(`/roadmaps/${data.id}`);
-          }
-          break;
-        default:
-      }
-    }
-  };
 
   const updateExpoPushToken = async (userId: string) => {
     if (!expoPushToken) {

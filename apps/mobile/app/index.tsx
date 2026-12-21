@@ -1,4 +1,8 @@
 import useUserStore from "@/core/userState";
+import {
+  openNotificationTarget,
+  takePendingLaunchNotification,
+} from "@/hooks/useNotifications";
 import { supabase } from "@/utils/supabase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
@@ -40,8 +44,13 @@ export default function Index() {
 
   const routeFromSession = async () => {
     const result = await loadSignedInUser().catch(() => "failed" as const);
-    if (result === "signedIn") router.replace("/(tabs)");
-    else if (result === "signedOut") router.replace("/onboarding");
+    if (result === "signedIn") {
+      router.replace("/(tabs)");
+      const launchNotification = takePendingLaunchNotification();
+      if (launchNotification) {
+        requestAnimationFrame(() => openNotificationTarget(launchNotification));
+      }
+    } else if (result === "signedOut") router.replace("/onboarding");
     else setLoadFailed(true);
   };
 
