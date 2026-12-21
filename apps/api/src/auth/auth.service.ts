@@ -744,17 +744,20 @@ export class AuthService {
     }
   }
 
-  async getAllUsersAndXP() {
+  async getAllUsersAndXP({ includeEmail = false } = {}) {
     try {
-      const users = await db.select().from(user).orderBy(desc(user.xp));
-      return users.map((u) => ({
-        id: u.id,
-        name: u.name,
-        xp: u.xp,
-        email: u.email,
-        level: u.level,
-        profilePictureURL: u.profilePictureURL,
-      }));
+      const users = await db
+        .select({
+          id: user.id,
+          name: user.name,
+          xp: user.xp,
+          ...(includeEmail ? { email: user.email } : {}),
+          level: user.level,
+          profilePictureURL: user.profilePictureURL,
+        })
+        .from(user)
+        .orderBy(desc(user.xp));
+      return users;
     } catch (error) {
       console.error('Failed to get all users from database');
       throw error;
@@ -1053,6 +1056,7 @@ export class AuthService {
   async searchUsersByUsername(
     usernameQuery: string,
     limit: number = 10,
+    { includeEmail = false } = {},
   ): Promise<Partial<User>[]> {
     try {
       const results = await db
@@ -1060,7 +1064,7 @@ export class AuthService {
           id: user.id,
           username: user.username,
           name: user.name,
-          email: user.email,
+          ...(includeEmail ? { email: user.email } : {}),
           verified: user.verified,
           level: user.level,
           xp: user.xp,

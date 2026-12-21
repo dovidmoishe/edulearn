@@ -130,16 +130,33 @@ export class AuthController {
 
   @Get('id/:id')
   @UseGuards(FlexibleAuthGuard)
-  async getUserById(@Request() req, @Param('id') id: string) {
+  async getUserById(@Request() req: AuthedRequest, @Param('id') id: string) {
     const user = await this.authService.getUserById(id);
     if (!user) {
       throw new NotFoundException('User not found');
     }
-    // Any signed-in user can look up any id, so never send secrets.
-    const publicUser: Partial<typeof user> = { ...user };
-    delete publicUser.encryptedPrivateKey;
-    delete publicUser.expoPushToken;
-    return publicUser;
+    // Any signed-in user can look up any id. The account's own holder and
+    // the admin key see the whole record without its secrets; everyone else
+    // sees the public profile.
+    if (req.user?.role === 'marketplace' || req.user?.sub === user.id) {
+      const ownUser: Partial<typeof user> = { ...user };
+      delete ownUser.encryptedPrivateKey;
+      delete ownUser.expoPushToken;
+      return ownUser;
+    }
+    return {
+      id: user.id,
+      name: user.name,
+      username: user.username,
+      profilePictureURL: user.profilePictureURL,
+      learning: user.learning,
+      level: user.level,
+      xp: user.xp,
+      streak: user.streak,
+      verified: user.verified,
+      quizCompleted: user.quizCompleted,
+      address: user.address,
+    };
   }
 
   @Put('edit')
@@ -199,9 +216,11 @@ export class AuthController {
 
   @Get('leaderboard')
   @UseGuards(FlexibleAuthGuard)
-  async getLeaderboard() {
+  async getLeaderboard(@Request() req: AuthedRequest) {
     try {
-      const users = await this.authService.getAllUsersAndXP();
+      const users = await this.authService.getAllUsersAndXP({
+        includeEmail: req.user?.role === 'marketplace',
+      });
       return { users };
     } catch (error) {
       throw new BadRequestException('Failed to fetch leaderboard');
@@ -300,6 +319,7 @@ export class AuthController {
   @Get('search')
   @UseGuards(FlexibleAuthGuard)
   async searchUsers(
+    @Request() req: AuthedRequest,
     @Query('username') username: string,
     @Query('limit') limit?: number,
   ) {
@@ -309,7 +329,9 @@ export class AuthController {
 
     const limitValue = limit ? parseInt(limit.toString(), 10) : 10;
 
-    return this.authService.searchUsersByUsername(username, limitValue);
+    return this.authService.searchUsersByUsername(username, limitValue, {
+      includeEmail: req.user?.role === 'marketplace',
+    });
   }
 
   @Delete('user/:userId')
