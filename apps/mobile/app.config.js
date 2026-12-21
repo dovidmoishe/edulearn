@@ -4,7 +4,7 @@ export default {
     name: "EduLearn",
     displayName: "EduLearn",
     slug: "edulearn",
-    version: "2.5.0",
+    version: "2.6.0",
     owner: "edulearn",
     scheme: "edulearnv2",
     newArchEnabled: true,
