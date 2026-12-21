@@ -2,6 +2,7 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import satori from 'satori';
 import { Resvg } from '@resvg/resvg-js';
 import axios from 'axios';
+import { isFetchableImageUrl, publicImageAgent } from './public-image-agent';
 import db from '../../drizzle';
 import { user, roadmap, roadMapStep } from '../../lib/db/schema';
 import { eq, asc } from 'drizzle-orm';
@@ -164,13 +165,25 @@ export class CardsService implements OnModuleInit {
       return this.imageCache.get(url);
     }
 
+    if (!isFetchableImageUrl(url)) {
+      console.error(`Refusing to fetch card image from ${url}`);
+      return undefined;
+    }
+
     try {
       const res = await axios.get(url, {
         responseType: 'arraybuffer',
         timeout: 5000,
-        maxRedirects: 2,
+        maxRedirects: 0,
+        maxContentLength: 5 * 1024 * 1024,
+        httpsAgent: publicImageAgent,
+        proxy: false,
       });
-      const mime = res.headers['content-type'] || 'image/png';
+      const mime = String(res.headers['content-type'] || 'image/png');
+      if (!mime.startsWith('image/')) {
+        console.error(`Card image ${url} is not an image (${mime})`);
+        return undefined;
+      }
       const base64 = Buffer.from(res.data).toString('base64');
       const dataUrl = `data:${mime};base64,${base64}`;
 
