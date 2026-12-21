@@ -616,11 +616,8 @@ importers:
         specifier: ^1.1.0
         version: 1.4.0(react-native-worklets@0.13.3(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(@types/react@19.3.4)(bufferutil@4.0.9)(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1)(utf-8-validate@5.0.10))(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(@types/react@19.3.4)(bufferutil@4.0.9)(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1)(utf-8-validate@5.0.10))(react@19.3.0(@types/react@19.3.4))
       react-native-purchases:
-        specifier: ^9.5.1
-        version: 9.15.2(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0(@types/react@19.3.4)))(react@19.3.0(@types/react@19.3.4)))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(@types/react@19.3.4)(bufferutil@4.0.9)(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1)(utf-8-validate@5.0.10))(react@19.3.0(@types/react@19.3.4))
-      react-native-purchases-ui:
-        specifier: ^9.5.1
-        version: 9.15.2(react-native-purchases@9.15.2(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0(@types/react@19.3.4)))(react@19.3.0(@types/react@19.3.4)))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(@types/react@19.3.4)(bufferutil@4.0.9)(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1)(utf-8-validate@5.0.10))(react@19.3.0(@types/react@19.3.4)))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0(@types/react@19.3.4)))(react@19.3.0(@types/react@19.3.4)))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(@types/react@19.3.4)(bufferutil@4.0.9)(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1)(utf-8-validate@5.0.10))(react@19.3.0(@types/react@19.3.4))
+        specifier: ^11.1.1
+        version: 11.1.1(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0(@types/react@19.3.4)))(react@19.3.0(@types/react@19.3.4)))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(@types/react@19.3.4)(bufferutil@4.0.9)(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1)(utf-8-validate@5.0.10))(react@19.3.0(@types/react@19.3.4))
       react-native-qrcode-svg:
         specifier: ^6.3.21
         version: 6.3.21(react-native-svg@15.16.0(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(@types/react@19.3.4)(bufferutil@4.0.9)(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1)(utf-8-validate@5.0.10))(react@19.3.0(@types/react@19.3.4)))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(@types/react@19.3.4)(bufferutil@4.0.9)(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1)(utf-8-validate@5.0.10))(react@19.3.0(@types/react@19.3.4))
@@ -5764,14 +5761,14 @@ packages:
     resolution: {integrity: sha512-xBaJish5OeGmniDj9cW5PRa/PtmuVU3ziqrbr5xJj901ZDN4TosrVaNZpEiLZAxdfnhAe7uQ7QFWfjPe9d9K2Q==}
     engines: {node: '>= 10'}
 
-  '@revenuecat/purchases-js-hybrid-mappings@17.55.1':
-    resolution: {integrity: sha512-hXnaWqbedzoAQOGcJUT0WtXBa/NyDUp6X5ntQ0F79FdgdceMGIGIS3QtLVC6CgNRUmZlt1xgBOkq+MX3bsBYSQ==}
+  '@revenuecat/purchases-js-hybrid-mappings@20.16.0':
+    resolution: {integrity: sha512-j0gd0c+1WNAXMs1Gjy1X0kwBupKcc9tJfub9wkvJuOcq3iFqsm7KJQt2/5rcAl6qA720/4HUSUhG/bA8LPVweA==}
 
-  '@revenuecat/purchases-js@1.30.0':
-    resolution: {integrity: sha512-aNlk6lPWrJ1DncPnw0WZh8nZKbd5S++EcsQxlLnv3HX/jOnMO54zr0SKsz3GJyFa6zh04N6b3qHAgWWm51EWpg==}
+  '@revenuecat/purchases-js@1.78.1':
+    resolution: {integrity: sha512-ezNgnA3Y2lng21o3eDl3bpEdxQePC7ecvxXXoztMqBDj47UPaU0CoB8u2wBo8Vt2iJMGW6aFkXBjjkCG0jI4Ow==}
 
-  '@revenuecat/purchases-typescript-internal@17.55.1':
-    resolution: {integrity: sha512-t49IP5hdlLEi+csqH8J8fo+DvCucWBwDnv+bVQca1Ogdry6VnY0HVdH1z743h9F4vKwFGTJ3XK5TUcahlK+U3Q==}
+  '@revenuecat/purchases-typescript-internal@20.16.0':
+    resolution: {integrity: sha512-9j5Hkz5dUQOmngs1ADO67alR2j9pO3DwEgtcAwtuo6tSMCOquQaXve3IiM4eQgT2vAjOHzh9NdhLDfAuaL0/Pw==}
 
   '@rollup/pluginutils@4.2.1':
     resolution: {integrity: sha512-iKnFXr7NkdZAIHiIWE+BX5ULi/ucVFYWD6TbAV+rZctiRTY2PL6tsIKhoIOaoskiWAkgu+VsbXgUVDNLHf+InQ==}
@@ -13515,22 +13512,11 @@ packages:
       react-native: '*'
       react-native-worklets: '*'
 
-  react-native-purchases-ui@9.15.2:
-    resolution: {integrity: sha512-KAB/kcRhLLUs8A4udSY2vCjlKmTQJJK6g+jH+OL2T2Rejvny1NnUCcEAAgwoq7vIV5xrPiAQdP6gsM5fus6c0g==}
-    peerDependencies:
-      react: '*'
-      react-native: '>= 0.73.0'
-      react-native-purchases: 9.15.2
-      react-native-web: '*'
-    peerDependenciesMeta:
-      react-native-web:
-        optional: true
-
-  react-native-purchases@9.15.2:
-    resolution: {integrity: sha512-cAGChbjDp1os6Xc8Wfg83w2ey/Xm/Uq5znoRlXwSW4a/Q8f2gCXLikBfH0bOC+diAkwapN70PwKkP12iGYptyg==}
+  react-native-purchases@11.1.1:
+    resolution: {integrity: sha512-+FS5azrkK+54AqybEsf0o2ncKq3HfRPde3nJi9LSdcYrTCQ7jV9lhIH0nPg2uvnBax4nkMnJC7QkGSBGGbefFQ==}
     peerDependencies:
       react: '>= 16.6.3'
-      react-native: '>= 0.73.0'
+      react-native: '>= 0.80.0'
       react-native-web: '*'
     peerDependenciesMeta:
       react-native-web:
@@ -19406,7 +19392,7 @@ snapshots:
 
   '@jest/transform@30.2.0(supports-color@8.1.1)':
     dependencies:
-      '@babel/core': 7.29.0(supports-color@8.1.1)
+      '@babel/core': 7.29.21(supports-color@8.1.1)
       '@jest/types': 30.2.0
       '@jridgewell/trace-mapping': 0.3.31
       babel-plugin-istanbul: 7.0.1(supports-color@8.1.1)
@@ -22221,13 +22207,13 @@ snapshots:
       '@resvg/resvg-js-win32-ia32-msvc': 2.6.2
       '@resvg/resvg-js-win32-x64-msvc': 2.6.2
 
-  '@revenuecat/purchases-js-hybrid-mappings@17.55.1':
+  '@revenuecat/purchases-js-hybrid-mappings@20.16.0':
     dependencies:
-      '@revenuecat/purchases-js': 1.30.0
+      '@revenuecat/purchases-js': 1.78.1
 
-  '@revenuecat/purchases-js@1.30.0': {}
+  '@revenuecat/purchases-js@1.78.1': {}
 
-  '@revenuecat/purchases-typescript-internal@17.55.1': {}
+  '@revenuecat/purchases-typescript-internal@20.16.0': {}
 
   '@rollup/pluginutils@4.2.1':
     dependencies:
@@ -23613,7 +23599,7 @@ snapshots:
   '@types/react-native@0.72.8(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(@types/react@19.3.4)(bufferutil@4.0.9)(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1)(utf-8-validate@5.0.10))':
     dependencies:
       '@react-native/virtualized-lists': 0.72.8(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(@types/react@19.3.4)(bufferutil@4.0.9)(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1)(utf-8-validate@5.0.10))
-      '@types/react': 19.2.14
+      '@types/react': 19.3.4
     transitivePeerDependencies:
       - react-native
     optional: true
@@ -28830,7 +28816,7 @@ snapshots:
 
   istanbul-lib-instrument@6.0.3(supports-color@8.1.1):
     dependencies:
-      '@babel/core': 7.29.0(supports-color@8.1.1)
+      '@babel/core': 7.29.21(supports-color@8.1.1)
       '@babel/parser': 7.29.21
       '@istanbuljs/schema': 0.1.6
       istanbul-lib-coverage: 3.2.2
@@ -30210,7 +30196,7 @@ snapshots:
 
   metro-babel-transformer@0.87.4(supports-color@8.1.1):
     dependencies:
-      '@babel/core': 7.29.0(supports-color@8.1.1)
+      '@babel/core': 7.29.21(supports-color@8.1.1)
       flow-enums-runtime: 0.0.6
       flow-parser: 0.336.0
       metro-cache-key: 0.87.4
@@ -30497,7 +30483,7 @@ snapshots:
 
   metro-transform-plugins@0.87.4(supports-color@8.1.1):
     dependencies:
-      '@babel/core': 7.29.0(supports-color@8.1.1)
+      '@babel/core': 7.29.21(supports-color@8.1.1)
       '@babel/generator': 7.29.21
       '@babel/template': 7.29.17
       '@babel/traverse': 7.29.20(supports-color@8.1.1)
@@ -30542,7 +30528,7 @@ snapshots:
 
   metro-transform-worker@0.87.4(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10):
     dependencies:
-      '@babel/core': 7.29.0(supports-color@8.1.1)
+      '@babel/core': 7.29.21(supports-color@8.1.1)
       '@babel/generator': 7.29.21
       '@babel/parser': 7.29.21
       '@babel/types': 7.29.20
@@ -30630,7 +30616,7 @@ snapshots:
   metro@0.87.4(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10):
     dependencies:
       '@babel/code-frame': 7.29.20
-      '@babel/core': 7.29.0(supports-color@8.1.1)
+      '@babel/core': 7.29.21(supports-color@8.1.1)
       '@babel/generator': 7.29.21
       '@babel/parser': 7.29.21
       '@babel/template': 7.29.17
@@ -32376,19 +32362,10 @@ snapshots:
       react-native: 0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(@types/react@19.3.4)(bufferutil@4.0.9)(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1)(utf-8-validate@5.0.10)
       react-native-worklets: 0.13.3(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(@types/react@19.3.4)(bufferutil@4.0.9)(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1)(utf-8-validate@5.0.10))(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1)
 
-  react-native-purchases-ui@9.15.2(react-native-purchases@9.15.2(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0(@types/react@19.3.4)))(react@19.3.0(@types/react@19.3.4)))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(@types/react@19.3.4)(bufferutil@4.0.9)(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1)(utf-8-validate@5.0.10))(react@19.3.0(@types/react@19.3.4)))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0(@types/react@19.3.4)))(react@19.3.0(@types/react@19.3.4)))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(@types/react@19.3.4)(bufferutil@4.0.9)(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1)(utf-8-validate@5.0.10))(react@19.3.0(@types/react@19.3.4)):
+  react-native-purchases@11.1.1(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0(@types/react@19.3.4)))(react@19.3.0(@types/react@19.3.4)))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(@types/react@19.3.4)(bufferutil@4.0.9)(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1)(utf-8-validate@5.0.10))(react@19.3.0(@types/react@19.3.4)):
     dependencies:
-      '@revenuecat/purchases-typescript-internal': 17.55.1
-      react: 19.3.0(@types/react@19.3.4)
-      react-native: 0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(@types/react@19.3.4)(bufferutil@4.0.9)(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1)(utf-8-validate@5.0.10)
-      react-native-purchases: 9.15.2(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0(@types/react@19.3.4)))(react@19.3.0(@types/react@19.3.4)))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(@types/react@19.3.4)(bufferutil@4.0.9)(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1)(utf-8-validate@5.0.10))(react@19.3.0(@types/react@19.3.4))
-    optionalDependencies:
-      react-native-web: 0.21.4(react-dom@19.3.0(react@19.3.0(@types/react@19.3.4)))(react@19.3.0(@types/react@19.3.4))
-
-  react-native-purchases@9.15.2(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0(@types/react@19.3.4)))(react@19.3.0(@types/react@19.3.4)))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(@types/react@19.3.4)(bufferutil@4.0.9)(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1)(utf-8-validate@5.0.10))(react@19.3.0(@types/react@19.3.4)):
-    dependencies:
-      '@revenuecat/purchases-js-hybrid-mappings': 17.55.1
-      '@revenuecat/purchases-typescript-internal': 17.55.1
+      '@revenuecat/purchases-js-hybrid-mappings': 20.16.0
+      '@revenuecat/purchases-typescript-internal': 20.16.0
       react: 19.3.0(@types/react@19.3.4)
       react-native: 0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.0.9)(supports-color@8.1.1)(utf-8-validate@5.0.10))(@types/react@19.3.4)(bufferutil@4.0.9)(react@19.3.0(@types/react@19.3.4))(supports-color@8.1.1)(utf-8-validate@5.0.10)
     optionalDependencies:
