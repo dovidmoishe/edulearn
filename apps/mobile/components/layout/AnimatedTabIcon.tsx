@@ -1,5 +1,6 @@
 import { Image } from "expo-image";
 import React from "react";
+import type { ColorValue } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -9,7 +10,7 @@ import Animated, {
 
 interface AnimatedTabIconProps {
   source: any;
-  color: string;
+  color: ColorValue;
   focused: boolean;
   style?: any;
 }

@@ -481,7 +481,7 @@ const styles = StyleSheet.create({
     borderColor: "#2E3033",
   },
   confettiWrap: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 10,
   },
   topImageSection: {

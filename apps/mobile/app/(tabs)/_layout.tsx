@@ -16,6 +16,7 @@ import React, {
   useState,
 } from "react";
 import {
+  type ColorValue,
   Keyboard,
   Platform,
   StyleSheet,
@@ -79,7 +80,7 @@ const AnimatedTabIcon = React.memo(function AnimatedTabIcon({
   style,
 }: {
   source: any;
-  color: string;
+  color: ColorValue;
   focused: boolean;
   style?: any;
 }) {
@@ -226,7 +227,7 @@ const TabLayout = () => {
         color,
         focused,
       }: {
-        color: string;
+        color: ColorValue;
         focused: boolean;
       }) => (
         <AnimatedTabIcon
@@ -247,7 +248,7 @@ const TabLayout = () => {
         color,
         focused,
       }: {
-        color: string;
+        color: ColorValue;
         focused: boolean;
       }) => (
         <AnimatedTabIcon
@@ -278,7 +279,7 @@ const TabLayout = () => {
         color,
         focused,
       }: {
-        color: string;
+        color: ColorValue;
         focused: boolean;
       }) => (
         <AnimatedTabIcon
@@ -299,7 +300,7 @@ const TabLayout = () => {
         color,
         focused,
       }: {
-        color: string;
+        color: ColorValue;
         focused: boolean;
       }) => (
         <AnimatedTabIcon

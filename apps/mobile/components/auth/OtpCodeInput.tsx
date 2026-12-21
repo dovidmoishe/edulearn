@@ -151,13 +151,13 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   bgRow: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     flexDirection: "row",
     gap: GAP,
     alignItems: "center",
   },
   digitRow: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     flexDirection: "row",
     gap: GAP,
     alignItems: "center",
@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   hiddenInput: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     opacity: 0.03,
     zIndex: 10,
   },

@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#F9FBFC",
   },
   confettiLayer: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   spacer: {
     flex: 1,

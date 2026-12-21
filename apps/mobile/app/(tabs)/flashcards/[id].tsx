@@ -775,7 +775,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   studyCardShadow: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     borderRadius: 22,
   },
   studyCardShadowLight: {
@@ -820,7 +820,7 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   studyFace: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     justifyContent: "space-between",
     backfaceVisibility: "hidden",
   },
