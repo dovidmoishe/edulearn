@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { ActivityService } from './activity.service';
 import { FlexibleAuthGuard } from '../auth/guards/flexible-auth.guard';
+import { AdminApiKeyGuard } from '../auth/guards/admin-api-key.guard';
 import {
   verifyUserAuthorization,
   verifyUserViewAuthorization,
@@ -250,6 +251,7 @@ export class ActivityController {
   }
 
   @Get()
+  @UseGuards(AdminApiKeyGuard)
   async getAllActivities() {
     try {
       return await this.activityService.getAllActivities();
