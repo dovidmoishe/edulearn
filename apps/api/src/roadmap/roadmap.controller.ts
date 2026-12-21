@@ -131,7 +131,10 @@ export class RoadmapController {
   }
 
   @Post(':roadmapId/delete')
-  async deleteRoadmap(@Request() req, @Param('roadmapId') roadmapId: string) {
+  async deleteRoadmap(
+    @Request() req: { user: Record<string, unknown> },
+    @Param('roadmapId') roadmapId: string,
+  ) {
     const roadmap = await this.roadmapService.getRoadmapById(roadmapId);
     if (!roadmap) {
       throw new NotFoundException('Roadmap not found');

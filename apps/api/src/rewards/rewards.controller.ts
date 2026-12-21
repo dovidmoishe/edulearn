@@ -233,7 +233,7 @@ export class RewardsController {
 
   @Get('recipients/:rewardId')
   async getUsersWithReward(
-    @Request() req,
+    @Request() req: { user?: { role?: string } },
     @Param('rewardId') rewardId: string,
   ) {
     if (!rewardId) {
