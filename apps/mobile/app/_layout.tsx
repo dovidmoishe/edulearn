@@ -9,6 +9,7 @@ import {
   setPendingDeepLinkIntent,
   type DeepLinkIntent,
 } from "@/utils/deepLinks";
+import { REVENUECAT_APPLE_API_KEY } from "@/utils/purchases";
 import { supabase } from "@/utils/supabase";
 import { syncEddyXpWidgetFromUser } from "@/utils/syncEddyXpWidget";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
@@ -48,16 +49,20 @@ export default function RootLayout() {
     return null;
   };
   useEffect(() => {
-    if (Platform.OS !== "ios") return;
-    Purchases.configure({
-      apiKey: process.env
-        .EXPO_PUBLIC_REVENUECAT_PROJECT_APPLE_API_KEY as string,
-    });
+    if (!REVENUECAT_APPLE_API_KEY) {
+      if (__DEV__ && Platform.OS === "ios") {
+        console.warn(
+          "EXPO_PUBLIC_REVENUECAT_PROJECT_APPLE_API_KEY is not set; in-app purchases are disabled.",
+        );
+      }
+      return;
+    }
+    Purchases.configure({ apiKey: REVENUECAT_APPLE_API_KEY });
     Purchases.setLogLevel(Purchases.LOG_LEVEL.ERROR);
   }, []);
 
   useEffect(() => {
-    if (Platform.OS !== "ios") return;
+    if (!REVENUECAT_APPLE_API_KEY) return;
     const identifyUser = async () => {
       if (user?.id) {
         if (revenueCatUserIdRef.current === user.id) {

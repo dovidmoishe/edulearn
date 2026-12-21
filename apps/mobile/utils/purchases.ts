@@ -1,6 +1,13 @@
 import useUserStore from "@/core/userState";
 import type { User } from "@/interface/User";
+import { Platform } from "react-native";
 import Purchases from "react-native-purchases";
+
+/** RevenueCat is configured on iOS only, and only when its key is set. */
+export const REVENUECAT_APPLE_API_KEY =
+  Platform.OS === "ios"
+    ? process.env.EXPO_PUBLIC_REVENUECAT_PROJECT_APPLE_API_KEY || undefined
+    : undefined;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
