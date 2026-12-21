@@ -238,7 +238,9 @@ export class CardsService implements OnModuleInit {
                     type: 'div',
                     props: {
                       style: {
-                        display: 'inline-flex',
+                        // Satori has no inline-flex; hug the content instead.
+                        display: 'flex',
+                        alignSelf: 'flex-start',
                         alignItems: 'center',
                         gap: '12px',
                         background: theme.card,
@@ -353,8 +355,8 @@ export class CardsService implements OnModuleInit {
         },
       } as any,
       {
-        width: 1080,
-        height: 1080,
+        width: 1200,
+        height: 630,
         fonts: [
           { name: 'Satoshi', data: this.regular!, weight: 400 },
           { name: 'Satoshi', data: this.bold!, weight: 700 },
