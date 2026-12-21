@@ -31,5 +31,4 @@ config.resolver.blockList = [
       ),
   ),
 ];
-config.resolver.unstable_enablePackageExports = false;
 module.exports = config;
