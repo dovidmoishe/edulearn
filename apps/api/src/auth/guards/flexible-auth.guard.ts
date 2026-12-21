@@ -24,16 +24,6 @@ export class FlexibleAuthGuard implements CanActivate {
       return await this.validateMarketplaceApiKey(marketplaceApiKey, request);
     }
 
-    const reviewerApiKey = request.headers['x-reviewer-key'] as string;
-    if (reviewerApiKey && reviewerApiKey === process.env.REVIEWER_API_KEY) {
-      request['user'] = {
-        email: 'playreview@edulearn.com',
-        role: 'reviewer',
-        sub: 'reviewer-user',
-      };
-      return true;
-    }
-
     return await this.validateJwtToken(request);
   }
 
