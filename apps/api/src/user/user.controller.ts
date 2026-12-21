@@ -15,6 +15,7 @@ import type { UserSettingsPreferences } from 'lib/db/schema';
 import { FlexibleAuthGuard } from '../auth/guards/flexible-auth.guard';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { UserService } from './user.service';
+import { verifyUserAuthorization } from '../common/helpers/authorization.helper';
 
 @Throttle({ default: { limit: 40, ttl: 60_000 } })
 @Controller('user')
@@ -71,7 +72,9 @@ export class UserController {
   }
 
   @Get(':userId/memory')
-  getUserMemory(@Param('userId') userId: string) {
+  @UseGuards(FlexibleAuthGuard)
+  async getUserMemory(@Request() req, @Param('userId') userId: string) {
+    await verifyUserAuthorization(req.user, userId, 'viewing memory');
     return this.userService.getUserMemory(userId);
   }
 
