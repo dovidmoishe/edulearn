@@ -34,6 +34,7 @@ interface UserState {
   streakModalVisible: boolean;
   setStreakModalVisible: (visible: boolean) => void;
   setUserAsync: () => Promise<void>;
+  refreshUserFromServer: () => Promise<User | null>;
   setUser: (user: User) => void;
   logout: () => Promise<void>;
   clearAllUserData: () => Promise<void>;
@@ -143,6 +144,24 @@ const useUserStore = create<UserState>((set, get) => ({
     })),
   setStreakModalVisible: (visible: boolean) =>
     set({ streakModalVisible: visible }),
+  refreshUserFromServer: async () => {
+    const current = get().user;
+    if (!current?.email) return null;
+    const fresh = await userService.getUser(current.email);
+    if (!fresh) return null;
+    const latest = get().user;
+    if (!latest || latest.id !== current.id) return null;
+    const user: User = {
+      ...latest,
+      credits: fresh.credits || 0,
+      xp: fresh.xp || 0,
+      isPremium: fresh.isPremium || false,
+      quizLimit: fresh.quizLimit,
+      quizCompleted: fresh.quizCompleted,
+    };
+    set({ user });
+    return user;
+  },
   setUserAsync: async () => {
     set({ isLoading: true });
     try {

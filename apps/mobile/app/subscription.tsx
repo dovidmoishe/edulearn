@@ -1,6 +1,7 @@
 import BackButton from "@/components/common/backButton";
 import useUserStore from "@/core/userState";
 import { WalletService } from "@/services/wallet.service";
+import { restorePurchases, waitForPremium } from "@/utils/purchases";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -159,6 +160,7 @@ const Subscription = () => {
   const [isAnnual, setIsAnnual] = useState(false);
   const [currentPlanIndex, setCurrentPlanIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(false);
   const { user, theme } = useUserStore();
   const scrollViewRef = useRef<ScrollViewInstance>(null);
 
@@ -182,6 +184,41 @@ const Subscription = () => {
     Linking.openURL(url).catch((err) => {
       Alert.alert("Error", "Unable to open Terms of Use");
     });
+  };
+
+  const handleRestore = async () => {
+    if (!user?.id) {
+      Alert.alert("Error", "User not found. Please log in again.");
+      return;
+    }
+    setIsRestoring(true);
+    try {
+      const { hasActiveEntitlement, isPremium } = await restorePurchases(
+        user.id,
+      );
+      if (!hasActiveEntitlement) {
+        Alert.alert(
+          "Nothing to restore",
+          "We couldn't find an active subscription for your Apple ID.",
+        );
+      } else if (isPremium) {
+        Alert.alert("Restored", "Your Premium subscription is active.", [
+          { text: "OK", onPress: () => router.back() },
+        ]);
+      } else {
+        Alert.alert(
+          "Restored",
+          "Your subscription was found. Premium features will unlock in a moment.",
+        );
+      }
+    } catch (error: any) {
+      Alert.alert(
+        "Restore Failed",
+        error?.message ?? "Unable to restore purchases. Please try again.",
+      );
+    } finally {
+      setIsRestoring(false);
+    }
   };
 
   const handleUpgrade = async () => {
@@ -212,10 +249,13 @@ const Subscription = () => {
         }
 
         await Purchases.purchaseStoreProduct(products[0]);
+        const isPremium = await waitForPremium();
         Alert.alert(
           "Success!",
-          `Premium ${planType} subscription activated successfully.`,
-          [{ text: "OK", onPress: () => router.reload() }],
+          isPremium
+            ? `Premium ${planType} subscription activated successfully.`
+            : `Your ${planType} subscription is confirmed. Premium features will unlock in a moment.`,
+          [{ text: "OK", onPress: () => router.back() }],
         );
         return;
       }
@@ -268,14 +308,15 @@ const Subscription = () => {
         });
       }
 
+      await useUserStore
+        .getState()
+        .refreshUserFromServer()
+        .catch(() => null);
+
       buttons.push({
         text: "OK",
         style: "default",
-        onPress: async () => {
-          try {
-            router.reload();
-          } catch (error) {}
-        },
+        onPress: () => router.back(),
       });
 
       Alert.alert(
@@ -493,6 +534,32 @@ const Subscription = () => {
               Terms of Use (EULA)
             </Text>
           </TouchableOpacity>
+          {Platform.OS === "ios" && (
+            <>
+              <Text
+                style={[
+                  styles.legalSeparator,
+                  theme === "dark" && styles.legalSeparatorDark,
+                ]}
+              >
+                •
+              </Text>
+              <TouchableOpacity
+                onPress={handleRestore}
+                disabled={isRestoring || isLoading}
+                accessibilityRole="button"
+              >
+                <Text
+                  style={[
+                    styles.legalLinkText,
+                    theme === "dark" && styles.legalLinkTextDark,
+                  ]}
+                >
+                  {isRestoring ? "Restoring…" : "Restore Purchases"}
+                </Text>
+              </TouchableOpacity>
+            </>
+          )}
         </View>
       </SafeAreaView>
     </SafeAreaView>
@@ -816,6 +883,7 @@ const styles = StyleSheet.create({
   },
   legalLinksContainer: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "center",
     alignItems: "center",
     marginHorizontal: 16,
