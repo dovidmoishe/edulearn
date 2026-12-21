@@ -31,39 +31,6 @@ const Settings = (_props: Props) => {
   const [confirmModalVisible, setConfirmModalVisible] = useState(false);
   const [privateKey, setPrivateKey] = useState<string | null>(null);
   const userService = new UserService();
-  const _payPro = async (userId: string) => {
-    // if (!userId) {
-    //   Alert.alert("Error", "User information not available");
-    //   return;
-    // }
-    // setLoading(true);
-    // const userService = new UserService();
-    // try {
-    //   const response = await userService.upgradeToPremium(userId);
-    //   Alert.alert(
-    //     "Premium Upgrade Success",
-    //     "You've successfully upgraded to premium! You now have access to premium features and increased daily credits.",
-    //     [
-    //       {
-    //         text: "OK",
-    //         onPress: async () => {
-    //           router.reload()
-    //         }
-    //       }
-    //     ]
-    //   );
-    // } catch (error: Error | any) {
-    //   Alert.alert(
-    //     "Upgrade Failed",
-    //     error.message?.includes("Insufficient balance")
-    //       ? "You don't have enough SOL in your wallet to upgrade to premium. Please add more funds and try again."
-    //       : "Failed to upgrade to premium. Please try again later."
-    //   );
-    // } finally {
-    //   setLoading(false);
-    // }
-  };
-
   const _exportPrivateKey = async () => {
     if (!user?.id) {
       Alert.alert("Error", "User information not available");
