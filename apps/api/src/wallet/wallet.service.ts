@@ -1429,6 +1429,8 @@ export class WalletService {
       events[existingIndex] = data;
     } else {
       events.push(data);
+      // Webhooks are unsigned, so cap what one address can hold.
+      if (events.length > 20) events.shift();
     }
 
     console.log(`Webhook event stored for address ${recipientAddress}:`, {
