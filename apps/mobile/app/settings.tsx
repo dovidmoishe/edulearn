@@ -121,7 +121,8 @@ const Settings = (_props: Props) => {
 
               await clearAllUserData();
               resetActivityState();
-              router.push("/onboarding");
+              if (router.canDismiss()) router.dismissAll();
+              router.replace("/onboarding");
             } catch (error) {
               Alert.alert(
                 "Error",

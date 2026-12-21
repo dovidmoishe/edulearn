@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import Purchases from "react-native-purchases";
+import { enterApp } from "@/utils/navigation";
 
 const trialFeatures = [
   {
@@ -97,7 +98,7 @@ const FreeTrialIntro = () => {
     await AsyncStorage.removeItem("previousScreen");
 
     if (previousScreen === "welcome") {
-      router.push("/(tabs)");
+      enterApp();
     } else {
       router.back();
     }

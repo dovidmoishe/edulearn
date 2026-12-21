@@ -14,6 +14,7 @@ import { supabase } from "@/utils/supabase";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
+import { enterApp } from "@/utils/navigation";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -59,7 +60,7 @@ export default function OAuthButtons({ onLoadingChange }: OAuthButtonsProps) {
         router.replace("/auth/setupUsername" as any);
       } else {
         await useUserStore.getState().setUserAsync();
-        router.dismissTo("/(tabs)");
+        enterApp();
       }
     } catch (error) {
       Alert.alert(

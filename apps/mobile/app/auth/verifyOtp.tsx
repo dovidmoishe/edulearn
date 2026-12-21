@@ -92,13 +92,13 @@ const VerifyOtp = (_props: Props) => {
           await AsyncStorage.setItem("isReviewer", "true");
 
           setUser(newUser);
-          router.push("/auth/identity");
+          router.replace("/auth/identity");
         } catch (createError) {
           try {
             const userData = await userService.getUser(email);
             setUser(userData);
 
-            router.push("/auth/welcome");
+            router.replace("/auth/welcome");
           } catch (getUserError) {
             Alert.alert(
               "Account Access Failed",
@@ -113,7 +113,7 @@ const VerifyOtp = (_props: Props) => {
           await AsyncStorage.setItem("isReviewer", "true");
           const userData = await userService.getUser(email);
           setUser(userData);
-          router.push("/auth/welcome");
+          router.replace("/auth/welcome");
         } catch (getUserError) {
           Alert.alert(
             "Profile Load Failed",
@@ -261,23 +261,23 @@ const VerifyOtp = (_props: Props) => {
           if (isLogin === "0") {
             NotificationService.scheduleNotification(
               "Welcome to EduLearn!",
-              "Account verified successfully! Let&apos;s set up your profile.",
+              "Account verified successfully! Let's set up your profile.",
               {
                 screen: "identity",
                 email: email,
               },
             );
-            router.push("/auth/identity");
+            router.replace("/auth/identity");
           } else {
             NotificationService.scheduleNotification(
               "Welcome Back!",
-              "You&apos;re all set up and ready to continue learning.",
+              "You're all set up and ready to continue learning.",
               {
                 screen: "welcome",
                 email: email,
               },
             );
-            router.push("/auth/welcome");
+            router.replace("/auth/welcome");
           }
         } catch (getUserError: any) {
           const errorMessage =
