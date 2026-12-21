@@ -339,8 +339,11 @@ export class AuthController {
       providerId: body.providerId,
     });
 
+    // This endpoint takes no token, so never return the account itself:
+    // anyone could ask for it by email.
     return {
-      ...result,
+      isNewUser: result.isNewUser,
+      needsUsername: result.needsUsername,
       message: result.isNewUser
         ? 'Account created successfully'
         : 'Logged in successfully',
