@@ -25,11 +25,7 @@ export class UserController {
   private getOptionalAuthenticatedUserId(
     authenticatedUser: any,
   ): string | undefined {
-    if (
-      !authenticatedUser ||
-      authenticatedUser.role === 'reviewer' ||
-      authenticatedUser.role === 'marketplace'
-    ) {
+    if (!authenticatedUser || authenticatedUser.role === 'marketplace') {
       return undefined;
     }
 
