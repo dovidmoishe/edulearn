@@ -10,6 +10,7 @@ import {
   BadRequestException,
   NotFoundException,
   ForbiddenException,
+  UnauthorizedException,
   UseGuards,
   Request,
   HttpCode,
@@ -27,6 +28,14 @@ import {
   verifyUserEmail,
 } from '../common/helpers/authorization.helper';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { getAuthUserId, type AuthTokenPayload } from './guards/resolve-user-id';
+
+type AuthedRequest = {
+  user: AuthTokenPayload & {
+    role?: string;
+    app_metadata?: { provider?: string };
+  };
+};
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { UserResponse } from './auth.service';
 import type { FastifyRequest } from 'fastify';
@@ -59,10 +68,20 @@ export class AuthController {
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('signup')
-  async signUp(@Body() data: signUpDetails) {
-    const result = (await this.authService.createUser(
-      data,
-    )) as unknown as UserResponse;
+  @UseGuards(JwtAuthGuard)
+  async signUp(@Request() req: AuthedRequest, @Body() data: signUpDetails) {
+    // The account is keyed to the signed-in Supabase user, never to an id or
+    // email from the body.
+    const authUser = req.user;
+    const id = getAuthUserId(authUser);
+    if (!id || !authUser.email) {
+      throw new UnauthorizedException('Sign in with your email first');
+    }
+    const result = (await this.authService.createUser({
+      ...data,
+      id,
+      email: authUser.email,
+    })) as unknown as UserResponse;
     if (result instanceof Error) {
       throw new BadRequestException(result.message);
     }
@@ -70,7 +89,18 @@ export class AuthController {
   }
   @Get('email/:email')
   @UseGuards(FlexibleAuthGuard)
-  async getUserByEmail(@Param('email') email: string): Promise<UserResponse> {
+  async getUserByEmail(
+    @Request() req: AuthedRequest,
+    @Param('email') email: string,
+  ): Promise<UserResponse> {
+    // Profiles hold private fields (credits, wallet address, email), so each
+    // user can only read their own. The admin app uses the marketplace key.
+    if (
+      req.user.role !== 'marketplace' &&
+      email.toLowerCase() !== (req.user.email ?? '').toLowerCase()
+    ) {
+      throw new ForbiddenException('You can only read your own profile');
+    }
     const user = (await this.authService.getUserByEmail(email)) as UserResponse;
     if (!user) {
       throw new NotFoundException('User not found');
@@ -285,7 +315,7 @@ export class AuthController {
   @Delete('user/:userId')
   @UseGuards(FlexibleAuthGuard)
   async deleteUser(
-    @Request() req,
+    @Request() req: AuthedRequest,
     @Param('userId') userId: string,
     @Query('supabaseUserId') supabaseUserId: string,
   ) {
@@ -295,10 +325,17 @@ export class AuthController {
 
     await verifyUserAuthorization(req.user, userId, 'deleting account');
 
+    // Delete the caller's own sign-in, never one named in the query string.
+    // Only the admin app (marketplace key) may name it.
+    const authUserId =
+      req.user.role === 'marketplace'
+        ? supabaseUserId
+        : getAuthUserId(req.user);
+
     try {
       const result = await this.authService.deleteUserDataAsync(
         userId,
-        supabaseUserId,
+        authUserId as string,
       );
       return result;
     } catch (error) {
@@ -325,35 +362,31 @@ export class AuthController {
 
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('oauth/callback')
+  @UseGuards(JwtAuthGuard)
   async handleOAuthCallback(
-    @Body()
-    body: {
-      supabaseUserId: string;
-      email: string;
-      name: string;
-      provider: 'google' | 'apple';
-      providerId: string;
-    },
+    @Request() req: AuthedRequest,
+    @Body() body: { name?: string },
   ) {
-    if (
-      !body.supabaseUserId ||
-      !body.email ||
-      !body.provider ||
-      !body.providerId
-    ) {
-      throw new BadRequestException('Missing required OAuth fields');
+    // Identity comes from the verified token, not the body.
+    const authUser = req.user;
+    const id = getAuthUserId(authUser);
+    // Only labels the account; a user who first signed up by email keeps
+    // "email" as their primary provider.
+    const provider =
+      authUser.app_metadata?.provider === 'apple' ? 'apple' : 'google';
+    if (!id || !authUser.email) {
+      throw new UnauthorizedException('Sign in first');
     }
 
     const result = await this.authService.handleOAuthUser({
-      id: body.supabaseUserId,
-      email: body.email,
-      name: body.name || '',
-      provider: body.provider,
-      providerId: body.providerId,
+      id,
+      email: authUser.email,
+      name: body?.name || '',
+      provider,
+      providerId: id,
     });
 
-    // This endpoint takes no token, so never return the account itself:
-    // anyone could ask for it by email.
+    // Older app versions only read these two fields.
     return {
       isNewUser: result.isNewUser,
       needsUsername: result.needsUsername,
