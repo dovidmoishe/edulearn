@@ -3,9 +3,14 @@ import {
   openNotificationTarget,
   takePendingLaunchNotification,
 } from "@/hooks/useNotifications";
+import {
+  peekPendingDeepLinkIntent,
+  signedOutDeepLinkPath,
+} from "@/utils/deepLinks";
+import { openPendingDeepLink } from "@/utils/navigation";
 import { supabase } from "@/utils/supabase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import LottieView from "lottie-react-native";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -49,9 +54,18 @@ export default function Index() {
       const launchNotification = takePendingLaunchNotification();
       if (launchNotification) {
         requestAnimationFrame(() => openNotificationTarget(launchNotification));
+      } else {
+        void openPendingDeepLink();
       }
-    } else if (result === "signedOut") router.replace("/onboarding");
-    else setLoadFailed(true);
+    } else if (result === "signedOut") {
+      // A referral link should land on sign-up with its code filled in.
+      const intent = await peekPendingDeepLinkIntent().catch(() => null);
+      router.replace(
+        intent?.type === "referral"
+          ? (signedOutDeepLinkPath(intent) as Href)
+          : "/onboarding",
+      );
+    } else setLoadFailed(true);
   };
 
   const initializeApp = useEffectEvent(async () => {

@@ -2,13 +2,6 @@ import { ChatProvider } from "@/contexts/ChatContext";
 import { ToastProvider } from "@/contexts/ToastContext";
 import useUserStore from "@/core/userState";
 import { useNotifications } from "@/hooks/useNotifications";
-import {
-  isAuthCallbackUrl,
-  parseDeepLinkIntent,
-  popPendingDeepLinkIntent,
-  setPendingDeepLinkIntent,
-  type DeepLinkIntent,
-} from "@/utils/deepLinks";
 import { REVENUECAT_APPLE_API_KEY } from "@/utils/purchases";
 import { supabase } from "@/utils/supabase";
 import { syncEddyXpWidgetFromUser } from "@/utils/syncEddyXpWidget";
@@ -18,7 +11,7 @@ import { useFonts } from "expo-font";
 import { SplashScreen, Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef } from "react";
-import { AppState, Linking, Platform, StyleSheet } from "react-native";
+import { AppState, Platform, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import Purchases from "react-native-purchases";
@@ -134,118 +127,6 @@ export default function RootLayout() {
     });
     return () => subscription.unsubscribe();
   }, []);
-
-  useEffect(() => {
-    const navigateFromIntent = (intent: DeepLinkIntent) => {
-      if (intent.type === "publicQuiz") {
-        router.push({
-          pathname: "/(tabs)/quizzes/[id]",
-          params: { id: intent.quizId },
-        } as any);
-        return;
-      }
-
-      if (intent.type === "communityInvite") {
-        router.push({
-          pathname: "/joinCommunity",
-          params: { inviteCode: intent.inviteCode, autoJoin: "1" },
-        } as any);
-        return;
-      }
-
-      if (intent.type === "referral") {
-        router.push({
-          pathname: "/auth",
-          params: { signUp: "1", referralCode: intent.referralCode },
-        } as any);
-        return;
-      }
-
-      if (intent.type === "chatQuiz") {
-        router.push({
-          pathname: "/quiz",
-          params: { chatId: intent.chatId },
-        } as any);
-      }
-    };
-
-    const handleDeepLink = async (url: string) => {
-      // OAuthButtons completes OAuth through the auth session result.
-      if (isAuthCallbackUrl(url)) return;
-
-      const intent = parseDeepLinkIntent(url);
-      if (!intent) return;
-
-      const activeUserId = useUserStore.getState().user?.id;
-      if (!activeUserId) {
-        await setPendingDeepLinkIntent(intent);
-        if (intent.type === "referral") {
-          router.push({
-            pathname: "/auth",
-            params: { signUp: "1", referralCode: intent.referralCode },
-          } as any);
-        } else {
-          router.push({ pathname: "/auth", params: { signUp: "1" } } as any);
-        }
-        return;
-      }
-
-      navigateFromIntent(intent);
-    };
-
-    const subscription = Linking.addEventListener("url", ({ url }) => {
-      handleDeepLink(url);
-    });
-
-    Linking.getInitialURL().then((url) => {
-      if (url) {
-        handleDeepLink(url);
-      }
-    });
-
-    return () => {
-      subscription.remove();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!user?.id) return;
-    let cancelled = false;
-
-    const resumePendingIntent = async () => {
-      const intent = await popPendingDeepLinkIntent();
-      if (!intent || cancelled) return;
-
-      if (intent.type === "publicQuiz") {
-        router.push({
-          pathname: "/(tabs)/quizzes/[id]",
-          params: { id: intent.quizId },
-        } as any);
-        return;
-      }
-
-      if (intent.type === "communityInvite") {
-        router.push({
-          pathname: "/joinCommunity",
-          params: { inviteCode: intent.inviteCode, autoJoin: "1" },
-        } as any);
-        return;
-      }
-
-      if (intent.type === "chatQuiz") {
-        router.push({
-          pathname: "/quiz",
-          params: { chatId: intent.chatId },
-        } as any);
-      }
-    };
-
-    void resumePendingIntent();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id]);
 
   if (!fontsLoaded) {
     return null;

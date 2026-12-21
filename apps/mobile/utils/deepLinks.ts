@@ -68,8 +68,37 @@ export function parseDeepLinkIntent(url: string): DeepLinkIntent | null {
   return parseFromLegacyPatterns(decodedUrl);
 }
 
+/** The in-app route a link opens once the user is signed in. */
+export function deepLinkIntentPath(intent: DeepLinkIntent): string {
+  switch (intent.type) {
+    case "publicQuiz":
+      return `/quizzes/${encodeURIComponent(intent.quizId)}`;
+    case "communityInvite":
+      return `/joinCommunity?inviteCode=${encodeURIComponent(
+        intent.inviteCode,
+      )}&autoJoin=1`;
+    case "chatQuiz":
+      return `/quiz?chatId=${encodeURIComponent(intent.chatId)}`;
+    case "referral":
+      // Referral links are for new accounts; a signed-in user gets their own.
+      return "/referral";
+  }
+}
+
+/** Where a signed-out user goes first when they open a link. */
+export function signedOutDeepLinkPath(intent: DeepLinkIntent): string {
+  return intent.type === "referral"
+    ? `/auth?signUp=1&referralCode=${encodeURIComponent(intent.referralCode)}`
+    : "/auth?signUp=1";
+}
+
 export async function setPendingDeepLinkIntent(intent: DeepLinkIntent) {
   await AsyncStorage.setItem(PENDING_DEEP_LINK_KEY, JSON.stringify(intent));
+}
+
+export async function peekPendingDeepLinkIntent(): Promise<DeepLinkIntent | null> {
+  const raw = await AsyncStorage.getItem(PENDING_DEEP_LINK_KEY);
+  return raw ? parseStoredIntent(raw) : null;
 }
 
 export async function popPendingDeepLinkIntent(): Promise<DeepLinkIntent | null> {
