@@ -105,7 +105,11 @@ export class AuthController {
     if (!user) {
       throw new NotFoundException('User not found');
     }
-    return user;
+    // Any signed-in user can look up any id, so never send secrets.
+    const publicUser: Partial<typeof user> = { ...user };
+    delete publicUser.encryptedPrivateKey;
+    delete publicUser.expoPushToken;
+    return publicUser;
   }
 
   @Put('edit')
