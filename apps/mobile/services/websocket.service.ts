@@ -25,9 +25,19 @@ class WebSocketService {
       throw new Error("No authentication token available");
     }
 
+    this.socket?.removeAllListeners();
+    this.socket?.disconnect();
+
     const wsURL = this.getSocketUrl();
     const socket = io(`${wsURL}/socket`, {
-      auth: { token: session.access_token },
+      // Read the token on every (re)connect so reconnects after the access
+      // token expires don't fail authentication.
+      auth: (cb) => {
+        supabase.auth
+          .getSession()
+          .then(({ data }) => cb({ token: data.session?.access_token }))
+          .catch(() => cb({}));
+      },
       transports: ["websocket", "polling"],
       reconnection: true,
       reconnectionDelay: 1000,
