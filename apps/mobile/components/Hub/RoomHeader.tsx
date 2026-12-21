@@ -8,6 +8,8 @@ import { Text, View } from "react-native";
 import BackButton from "@/components/common/backButton";
 import { styles } from "./room.styles";
 
+const FALLBACK_COMMUNITY_IMAGE = require("@/assets/images/solana.jpg");
+
 type Theme = "dark" | "light";
 
 type Props = {
@@ -28,11 +30,11 @@ export function RoomHeader({
       <BackButton />
       <View style={styles.centerSection}>
         <Image
-          source={{
-            uri:
-              community.imageUrl ||
-              "https://s2.coinmarketcap.com/static/img/coins/200x200/5426.png",
-          }}
+          source={
+            community.imageUrl
+              ? { uri: community.imageUrl }
+              : FALLBACK_COMMUNITY_IMAGE
+          }
           style={styles.communityImage}
         />
         <View>

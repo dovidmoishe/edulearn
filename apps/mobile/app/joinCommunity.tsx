@@ -29,6 +29,8 @@ import {
   View,
 } from "react-native";
 
+const FALLBACK_COMMUNITY_IMAGE = require("@/assets/images/solana.jpg");
+
 const communityService = new CommunityService();
 
 const JoinCommunity = () => {
@@ -345,11 +347,11 @@ const JoinCommunity = () => {
                 >
                   <View style={styles.communityCardTop}>
                     <Image
-                      source={{
-                        uri:
-                          community.imageUrl ||
-                          "https://s2.coinmarketcap.com/static/img/coins/200x200/5426.png",
-                      }}
+                      source={
+                        community.imageUrl
+                          ? { uri: community.imageUrl }
+                          : FALLBACK_COMMUNITY_IMAGE
+                      }
                       style={styles.communityCardImage}
                     />
                     <View style={styles.communityCardContent}>
@@ -471,11 +473,11 @@ const JoinCommunity = () => {
               {selectedCommunity && (
                 <View style={styles.bottomSheetCommunityInfo}>
                   <Image
-                    source={{
-                      uri:
-                        selectedCommunity.imageUrl ||
-                        "https://s2.coinmarketcap.com/static/img/coins/200x200/5426.png",
-                    }}
+                    source={
+                      selectedCommunity.imageUrl
+                        ? { uri: selectedCommunity.imageUrl }
+                        : FALLBACK_COMMUNITY_IMAGE
+                    }
                     style={styles.bottomSheetCommunityImage}
                   />
                   <View style={styles.bottomSheetCommunityDetails}>

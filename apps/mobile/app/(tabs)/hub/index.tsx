@@ -18,6 +18,8 @@ import {
   View,
 } from "react-native";
 
+const FALLBACK_COMMUNITY_IMAGE = require("@/assets/images/solana.jpg");
+
 const Hub = () => {
   const [activeTab, setActiveTab] = useState<"communities" | "trending">(
     "communities",
@@ -72,11 +74,11 @@ const Hub = () => {
           ]}
         >
           <Image
-            source={{
-              uri:
-                community.imageUrl ||
-                "https://s2.coinmarketcap.com/static/img/coins/200x200/5426.png",
-            }}
+            source={
+              community.imageUrl
+                ? { uri: community.imageUrl }
+                : FALLBACK_COMMUNITY_IMAGE
+            }
             style={styles.communityCardImage}
           />
 
