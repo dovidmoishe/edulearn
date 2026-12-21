@@ -1,3 +1,7 @@
+jest.mock('src/auth/guards/resolve-user-id', () => ({
+  resolveAccountId: jest.fn().mockResolvedValue(undefined),
+}));
+
 import * as jwt from 'jsonwebtoken';
 import { RealtimeGateway } from './realtime.gateway';
 

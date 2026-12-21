@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import * as jwt from 'jsonwebtoken';
+import { resolveAccountId, type AuthTokenPayload } from './resolve-user-id';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -17,6 +18,7 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('JWT token is missing');
     }
 
+    let payload: AuthTokenPayload;
     try {
       const jwtSecret = process.env.SUPABASE_JWT_SECRET;
       if (!jwtSecret) {
@@ -26,15 +28,22 @@ export class JwtAuthGuard implements CanActivate {
         throw new UnauthorizedException('JWT authentication is misconfigured');
       }
 
-      const payload = jwt.verify(token, jwtSecret);
-
-      request['user'] = payload;
-
-      return true;
+      payload = jwt.verify(token, jwtSecret) as AuthTokenPayload;
     } catch (error) {
       console.error('JWT validation error:', error.message);
       throw new UnauthorizedException('Invalid authentication token');
     }
+
+    // The public anon key is signed with the same secret but names no user.
+    if (typeof payload?.sub !== 'string' || !payload.sub) {
+      throw new UnauthorizedException('Invalid authentication token');
+    }
+
+    // Outside the try: a database error is a server error, not a bad token,
+    // and must not make the app sign the user out.
+    await resolveAccountId(payload);
+    request['user'] = payload;
+    return true;
   }
 
   private extractTokenFromHeader(request: FastifyRequest): string | undefined {

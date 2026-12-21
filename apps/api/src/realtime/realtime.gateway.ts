@@ -11,6 +11,7 @@ import {
 import { Inject, Injectable, Logger, forwardRef } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
 import * as jwt from 'jsonwebtoken';
+import { resolveAccountId } from 'src/auth/guards/resolve-user-id';
 import { RedisService } from '../redis/redis.service';
 import { CommunityService } from '../community/community.service';
 import { RealtimePublisherService } from './realtime.publisher';
@@ -75,6 +76,7 @@ export class RealtimeGateway
         return;
       }
 
+      await resolveAccountId(payload);
       const userId = payload.sub as string;
       client.userId = userId;
       const resolvedName = await this.communityService
