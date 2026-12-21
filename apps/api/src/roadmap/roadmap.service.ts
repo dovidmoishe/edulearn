@@ -123,7 +123,7 @@ export class RoadmapService {
       }
       return JSON.parse(payload) as T;
     } catch (error) {
-      console.error(`Roadmap cache read failed for key ${key}:`, error);
+      console.error('Roadmap cache read failed for key %s:', key, error);
       return null;
     }
   }
@@ -136,7 +136,7 @@ export class RoadmapService {
         JSON.stringify(payload),
       );
     } catch (error) {
-      console.error(`Roadmap cache write failed for key ${key}:`, error);
+      console.error('Roadmap cache write failed for key %s:', key, error);
     }
   }
 

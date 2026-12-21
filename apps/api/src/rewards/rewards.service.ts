@@ -1119,7 +1119,8 @@ export class RewardsService {
       return results;
     } catch (error) {
       console.error(
-        `Failed to get users with reward id ${rewardId}:`,
+        'Failed to get users with reward id %s:',
+        rewardId,
         error.message,
       );
       if (
