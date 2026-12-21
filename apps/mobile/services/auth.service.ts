@@ -100,25 +100,6 @@ export class UserService extends BaseService {
     return response.data!;
   }
 
-  async deductCredits(userId: string): Promise<{ credits: number }> {
-    const response = await this.executeRequest(
-      this.getClient().put(`/auth/deduct-credits/${userId}`, {}),
-    );
-    if (response.error) throw response.error;
-    return response.data!;
-  }
-
-  async incrementCredits(
-    userId: string,
-    amount: number,
-  ): Promise<{ credits: number }> {
-    const response = await this.executeRequest(
-      this.getClient().put(`/auth/credits/${userId}`, { credits: amount }),
-    );
-    if (response.error) throw response.error;
-    return response.data!;
-  }
-
   async getLeaderboard(): Promise<{ users: LeaderboardUser[] }> {
     const response = await this.executeRequest(
       this.getClient().get("/auth/leaderboard"),
