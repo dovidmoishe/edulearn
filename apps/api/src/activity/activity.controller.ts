@@ -44,11 +44,10 @@ export class ActivityController {
       );
     }
 
-    const maxXP = createActivityDto.type === 'streak' ? 1 : 10;
-    if (createActivityDto.xpEarned > maxXP || createActivityDto.xpEarned < 0) {
-      throw new BadRequestException(
-        `XP must be between 0 and ${maxXP} for ${createActivityDto.type} activities`,
-      );
+    // XP is granted by the server where it is earned. The app only posts
+    // its streak bonus here, which the server has already credited.
+    if (createActivityDto.type !== 'streak') {
+      throw new BadRequestException('Only streak activities can be recorded');
     }
 
     await verifyUserAuthorization(
@@ -58,7 +57,10 @@ export class ActivityController {
     );
 
     try {
-      return await this.activityService.createActivity(createActivityDto);
+      return await this.activityService.recordStreakBonus(
+        createActivityDto.userId,
+        createActivityDto.title || 'Streak bonus',
+      );
     } catch (error) {
       throw new BadRequestException(
         'Failed to create activity: ' + error.message,

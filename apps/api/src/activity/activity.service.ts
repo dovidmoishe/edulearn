@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import type { RedisClientType } from 'redis';
 import db from '../../drizzle';
-import { eq, and, sql, desc } from 'drizzle-orm';
+import { eq, and, sql, desc, gte } from 'drizzle-orm';
 import {
   xpActivity,
   user,
@@ -11,12 +12,14 @@ import {
 import { RewardsService } from '../rewards/rewards.service';
 import { SubmitQuizDto } from './dto/submit-quiz.dto';
 import { RoadmapService } from '../roadmap/roadmap.service';
+import { takeQuizAnswerKey } from './quiz-answer-key';
 
 @Injectable()
 export class ActivityService {
   constructor(
     private rewardService: RewardsService,
     private roadmapService: RoadmapService,
+    @Inject('REDIS') private readonly redis: RedisClientType,
   ) {}
 
   private buildActivityPaginationMeta(
@@ -46,6 +49,34 @@ export class ActivityService {
       hasNextPage: resolvedHasNextPage,
       hasPrevPage: page > 1,
     };
+  }
+
+  /**
+   * Records the app's streak bonus entry in the user's history, at most once
+   * a day. The server grants the bonus XP itself when it updates the streak,
+   * so this never adds XP.
+   */
+  async recordStreakBonus(userId: string, title: string) {
+    const startOfDay = new Date();
+    startOfDay.setUTCHours(0, 0, 0, 0);
+    const [existing] = await db
+      .select()
+      .from(xpActivity)
+      .where(
+        and(
+          eq(xpActivity.userId, userId),
+          eq(xpActivity.type, 'streak'),
+          gte(xpActivity.createdAt, startOfDay),
+        ),
+      )
+      .limit(1);
+    if (existing) return existing;
+
+    const [newActivity] = await db
+      .insert(xpActivity)
+      .values({ userId, title, type: 'streak', xpEarned: 1 })
+      .returning();
+    return newActivity;
   }
 
   async createActivity(data: {
@@ -136,6 +167,23 @@ export class ActivityService {
   }
 
   async submitQuiz(submitQuizDto: SubmitQuizDto) {
+    if (!submitQuizDto.chatId) {
+      throw new BadRequestException('Chat ID is required');
+    }
+
+    // Grade against the answers saved when the quiz was generated. Taking
+    // the key also means a quiz can only be submitted once.
+    const answerKey = await takeQuizAnswerKey(
+      this.redis,
+      submitQuizDto.userId,
+      submitQuizDto.chatId,
+    );
+    if (!answerKey) {
+      throw new BadRequestException(
+        'This quiz has expired or was already submitted',
+      );
+    }
+
     try {
       let correctCount = 0;
       const validatedAnswers: {
@@ -145,21 +193,23 @@ export class ActivityService {
         isCorrect: boolean;
       }[] = [];
 
-      for (const answer of submitQuizDto.answers) {
+      answerKey.forEach((expected, index) => {
+        const selectedAnswer =
+          submitQuizDto.answers[index]?.selectedAnswer ?? '';
         const isCorrect =
-          answer.selectedAnswer.trim() === answer.correctAnswer.trim();
+          selectedAnswer.trim() === expected.correctAnswer.trim();
         if (isCorrect) {
           correctCount++;
         }
         validatedAnswers.push({
-          question: answer.question,
-          selectedAnswer: answer.selectedAnswer,
-          correctAnswer: answer.correctAnswer,
+          question: expected.question,
+          selectedAnswer,
+          correctAnswer: expected.correctAnswer,
           isCorrect,
         });
-      }
+      });
 
-      const totalQuestions = submitQuizDto.answers.length;
+      const totalQuestions = answerKey.length;
       const xpEarned = correctCount;
 
       if (submitQuizDto.chatId) {

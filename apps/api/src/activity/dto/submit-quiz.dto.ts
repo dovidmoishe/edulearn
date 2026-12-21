@@ -8,8 +8,10 @@ export class QuizAnswerDto {
   @IsString()
   selectedAnswer: string;
 
+  // Ignored: answers are graded against the server's saved answer key.
+  @IsOptional()
   @IsString()
-  correctAnswer: string;
+  correctAnswer?: string;
 }
 
 export class SubmitQuizDto {

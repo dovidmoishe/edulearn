@@ -89,6 +89,7 @@ describe('QuizGenerationService', () => {
       geminiClientMock as never,
       {} as never,
       authServiceMock as never,
+      { set: jest.fn().mockResolvedValue('OK') } as never,
     );
   });
 
