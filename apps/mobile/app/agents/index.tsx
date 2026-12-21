@@ -1,4 +1,4 @@
-import { ScreenLoader } from "@/components";
+import ScreenLoader from "@/components/common/ScreenLoader";
 import BackButton from "@/components/common/backButton";
 import useAgentStore from "@/core/agentStore";
 import useUserStore from "@/core/userState";
