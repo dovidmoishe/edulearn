@@ -353,23 +353,33 @@ const useUserStore = create<UserState>((set, get) => ({
   },
 
   logout: async () => {
+    // Clear local state first: the SIGNED_OUT listener in the root layout
+    // only acts while a user is still loaded, and the request may fail offline.
+    set({
+      user: null,
+      walletBalance: null,
+      isLoading: false,
+      walletBalanceLoading: false,
+    });
+    resetUserScopedStores();
     try {
-      await supabase.auth.signOut();
       await AsyncStorage.removeItem("isReviewer");
+      await supabase.auth.signOut();
     } catch {
-      // Clear local state even when the sign-out request fails offline.
-    } finally {
-      set({
-        user: null,
-        walletBalance: null,
-        isLoading: false,
-        walletBalanceLoading: false,
-      });
-      resetUserScopedStores();
+      // Local state is already cleared.
     }
   },
 
   clearAllUserData: async () => {
+    // Clear local state before signing out so the SIGNED_OUT listener stays idle.
+    set({
+      user: null,
+      walletBalance: null,
+      isLoading: false,
+      walletBalanceLoading: false,
+      theme: "light",
+    });
+    resetUserScopedStores();
     try {
       await supabase.auth.signOut();
       await AsyncStorage.multiRemove([
@@ -380,15 +390,6 @@ const useUserStore = create<UserState>((set, get) => ({
         "lastReviewRequest",
         THEME_STORAGE_KEY,
       ]);
-
-      set({
-        user: null,
-        walletBalance: null,
-        isLoading: false,
-        walletBalanceLoading: false,
-        theme: "light",
-      });
-      resetUserScopedStores();
     } catch (error) {
       //console.error("Clear all user data failed:", error);
       throw error;

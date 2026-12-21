@@ -120,6 +120,17 @@ export default function RootLayout() {
       ) {
         void useUserStore.getState().setUserAsync();
       }
+      // The session ended outside the app's own logout (an expired refresh
+      // token or a sign-out from the API client): clear state and leave.
+      if (event === "SIGNED_OUT" && useUserStore.getState().user) {
+        void useUserStore
+          .getState()
+          .logout()
+          .then(() => {
+            if (router.canDismiss()) router.dismissAll();
+            router.replace("/onboarding");
+          });
+      }
     });
     return () => subscription.unsubscribe();
   }, []);
