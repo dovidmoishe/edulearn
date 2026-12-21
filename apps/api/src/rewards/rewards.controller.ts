@@ -232,13 +232,18 @@ export class RewardsController {
   }
 
   @Get('recipients/:rewardId')
-  async getUsersWithReward(@Param('rewardId') rewardId: string) {
+  async getUsersWithReward(
+    @Request() req,
+    @Param('rewardId') rewardId: string,
+  ) {
     if (!rewardId) {
       throw new BadRequestException('Reward ID is required');
     }
 
     try {
-      return await this.rewardsService.getUsersWithReward(rewardId);
+      return await this.rewardsService.getUsersWithReward(rewardId, {
+        includeEmail: req.user?.role === 'marketplace',
+      });
     } catch (error) {
       console.error('Error fetching reward recipients:', error.message);
       const errorMessage =

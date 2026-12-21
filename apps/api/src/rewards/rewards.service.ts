@@ -1085,8 +1085,9 @@ export class RewardsService {
 
   async getUsersWithReward(
     rewardId: string,
+    { includeEmail = false } = {},
   ): Promise<
-    { userId: string; name: string; email: string; earnedAt: Date }[]
+    { userId: string; name: string; email?: string; earnedAt: Date }[]
   > {
     try {
       if (!rewardId || rewardId.trim().length === 0) {
@@ -1107,7 +1108,7 @@ export class RewardsService {
         .select({
           userId: user.id,
           name: user.name,
-          email: user.email,
+          ...(includeEmail ? { email: user.email } : {}),
           earnedAt: userReward.earnedAt,
           signature: userReward.signature,
         })
