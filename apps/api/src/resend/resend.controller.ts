@@ -1,11 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Post,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { AdminApiKeyGuard } from 'src/auth/guards/admin-api-key.guard';
 import { Throttle } from '@nestjs/throttler';
 import { ResendService } from './resend.service';
