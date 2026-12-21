@@ -62,13 +62,14 @@ const Identity = (_props: Props) => {
             "Your roadmap has been generated",
             "You are now ready to start your learning journey",
             {
-              screen: `roadmaps/${roadmaps[0].id}`,
+              screen: "roadmap",
+              id: roadmaps[0].id,
             },
           );
         }
       } catch (roadmapError) {}
 
-      router.push("/auth/welcome");
+      router.replace("/auth/welcome");
     } catch (error) {
       Alert.alert(
         "Error",
