@@ -1,11 +1,15 @@
 jest.mock('./auth.service', () => ({
   AuthService: class AuthService {},
 }));
+jest.mock('./seeker-auth.service', () => ({
+  SeekerAuthService: class SeekerAuthService {},
+}));
 jest.mock('../../drizzle', () => ({ __esModule: true, default: {} }));
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { SeekerAuthService } from './seeker-auth.service';
 import { ForbiddenException } from '@nestjs/common';
 
 describe('AuthController', () => {
@@ -14,7 +18,7 @@ describe('AuthController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AuthController],
-      providers: [AuthService],
+      providers: [AuthService, SeekerAuthService],
     }).compile();
 
     controller = module.get<AuthController>(AuthController);

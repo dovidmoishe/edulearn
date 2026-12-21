@@ -16,6 +16,10 @@ import {
   Req,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
+import {
+  SeekerAuthService,
+  type SeekerSignInRequest,
+} from './seeker-auth.service';
 import { signUpDetails } from 'types/auth';
 import { FlexibleAuthGuard } from './guards/flexible-auth.guard';
 import {
@@ -30,7 +34,10 @@ import { parseProfileImageMultipart } from '../common/helpers/multipart-image.he
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly seekerAuthService: SeekerAuthService,
+  ) {}
 
   @HttpCode(200)
   @Throttle({ default: { limit: 15, ttl: 60_000 } })
@@ -296,6 +303,20 @@ export class AuthController {
       }
       throw new BadRequestException('Failed to initiate user deletion');
     }
+  }
+
+  @HttpCode(200)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post('seeker/challenge')
+  async createSeekerChallenge() {
+    return this.seekerAuthService.createChallenge();
+  }
+
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('seeker/sign-in')
+  async signInWithSeeker(@Body() body: SeekerSignInRequest) {
+    return this.seekerAuthService.signIn(body);
   }
 
   @Throttle({ default: { limit: 20, ttl: 60_000 } })

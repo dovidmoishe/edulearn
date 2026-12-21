@@ -44,7 +44,7 @@ import {
 } from '../../lib/db/schema';
 import { signUpDetails, OAuthUserData, OAuthCallbackResult } from 'types/auth';
 import { generateReferralCode } from 'lib/constants';
-import { UUID } from 'crypto';
+import { randomBytes, UUID } from 'crypto';
 import { ActivityService } from 'src/activity/activity.service';
 import { WalletService } from 'src/wallet/wallet.service';
 import { RewardsService } from 'src/rewards/rewards.service';
@@ -1455,6 +1455,65 @@ export class AuthService {
       rethrowUsernameConflict(error);
       throw error;
     }
+  }
+
+  async getSeekerUser(address: string): Promise<User | null> {
+    const [existing] = await db
+      .select()
+      .from(user)
+      .where(
+        and(
+          eq(user.oauthProvider, 'seeker'),
+          eq(user.oauthProviderId, address),
+        ),
+      )
+      .limit(1);
+    return existing ?? null;
+  }
+
+  async recordSeekerLogin(userId: string): Promise<void> {
+    await db
+      .update(user)
+      .set({ lastLoggedIn: new Date() })
+      .where(eq(user.id, userId));
+    this.remindersService
+      .enqueueEvaluation(userId, 'login')
+      .catch(() => undefined);
+  }
+
+  /**
+   * Registers a Seeker wallet as a user. The account gets its own custodial
+   * wallet like every other user, a placeholder username to replace during
+   * onboarding, and no email: its address is a placeholder that never
+   * receives mail.
+   */
+  async createSeekerUser(data: {
+    id: string;
+    email: string;
+    address: string;
+  }): Promise<User> {
+    const userWallet = await this.walletService.genereteWallet();
+    const suffix = randomBytes(4).toString('hex');
+    const shortAddress = `${data.address.slice(0, 4)}…${data.address.slice(-4)}`;
+
+    const [createdUser] = await db
+      .insert(user)
+      .values({
+        id: data.id as UUID,
+        name: `Seeker ${shortAddress}`,
+        email: data.email,
+        username: `seeker_${suffix}`,
+        referralCode: generateReferralCode(),
+        address: userWallet.publicKey,
+        encryptedPrivateKey: userWallet.encryptedSecret,
+        oauthProvider: 'seeker',
+        oauthProviderId: data.address,
+        hasCompletedProfile: false,
+        emailSubscribed: false,
+      })
+      .returning();
+
+    return createdUser;
   }
 
   async updateUsername(userId: string, username: string): Promise<User | null> {
