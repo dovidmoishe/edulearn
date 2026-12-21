@@ -35,6 +35,15 @@ function configureSeeker(seeker: SeekerModule): Promise<void> {
   return configured;
 }
 
+// Seeker accounts are keyed by wallet and get a placeholder email that
+// cannot receive mail. Keep in step with the API's Seeker sign-in.
+const SEEKER_EMAIL_DOMAIN = "@seeker.edulearn.fun";
+
+/** True for accounts created with Sign in with Seeker. */
+export function isSeekerAccountEmail(email?: string | null): boolean {
+  return !!email && email.toLowerCase().endsWith(SEEKER_EMAIL_DOMAIN);
+}
+
 /** The native "… with Seeker" button, or null where Seeker is unsupported. */
 export function getSeekerConnectButton() {
   return loadSeeker()?.SeekerConnectButton ?? null;
