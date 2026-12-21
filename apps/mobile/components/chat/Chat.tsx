@@ -33,6 +33,7 @@ import React, {
 import {
   Alert,
   Keyboard,
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -216,20 +217,6 @@ const Chat = ({ title, initialMessages = [], chatId }: Props) => {
     },
     [],
   );
-
-  useEffect(() => {
-    (async () => {
-      const status = await AudioModule.requestRecordingPermissionsAsync();
-      if (!status.granted) {
-        Alert.alert("Permission to access microphone was denied");
-      }
-
-      setAudioModeAsync({
-        playsInSilentMode: true,
-        allowsRecording: true,
-      });
-    })();
-  }, []);
 
   useEffect(
     () => () => {
@@ -797,6 +784,24 @@ const Chat = ({ title, initialMessages = [], chatId }: Props) => {
 
   const startRecording = useCallback(async () => {
     try {
+      // Ask for the microphone only when the user taps it, not on every visit.
+      const permission = await AudioModule.requestRecordingPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert(
+          "Microphone access needed",
+          "Allow microphone access in Settings to ask questions with your voice.",
+          [
+            { text: "Not now", style: "cancel" },
+            { text: "Open Settings", onPress: () => Linking.openSettings() },
+          ],
+        );
+        return;
+      }
+      await setAudioModeAsync({
+        playsInSilentMode: true,
+        allowsRecording: true,
+      });
+
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
       micButtonScale.value = withSequence(
