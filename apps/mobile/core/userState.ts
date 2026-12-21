@@ -13,6 +13,7 @@ import {
   STORE_REVIEW_USER_COMPLETED_KEY,
 } from "@/utils/storeReviewPrompt";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Appearance } from "react-native";
 import { create } from "zustand";
 import useActivityStore from "./activityState";
 import useAgentStore from "./agentStore";
@@ -463,5 +464,12 @@ const useUserStore = create<UserState>((set, get) => ({
       .syncCachedUser(nextUser, { includeAllTimeXp: true });
   },
 }));
+
+// Native UI (alerts, keyboards, date pickers, the status bar on Android)
+// follows the system appearance unless told otherwise; keep it on the theme
+// chosen in the app.
+useUserStore.subscribe((state, previous) => {
+  if (state.theme !== previous.theme) Appearance.setColorScheme(state.theme);
+});
 
 export default useUserStore;
