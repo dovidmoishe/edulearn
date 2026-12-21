@@ -21,6 +21,7 @@
     "@react-native-async-storage/async-storage": "2.2.0",
     "@shopify/flash-list": "2.3.3",
     "@shopify/react-native-skia": "2.14.0",
+    "@solana-mobile/seeker-connect-react-native": "0.3.0",
     "@supabase/supabase-js": "^2.52.0",
     "aes-js": "^3.1.2",
     "assert": "^2.1.0",

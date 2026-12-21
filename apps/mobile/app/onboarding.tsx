@@ -1,5 +1,7 @@
 import useUserStore from "@/core/userState";
+import { useSeekerAvailable } from "@/hooks/useSeekerAvailable";
 import { getScreenTopPadding } from "@/utils/design";
+import { getSeekerConnectButton } from "@/utils/seeker";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -25,6 +27,8 @@ type OnBoardingSteps = {
   illustration: any;
   buttonTexts: string[];
 };
+
+const SeekerConnectButton = getSeekerConnectButton();
 
 const ONBOARDING_STEPS: OnBoardingSteps[] = [
   {
@@ -53,6 +57,7 @@ const ONBOARDING_STEPS: OnBoardingSteps[] = [
 const OnBoarding = () => {
   const [stepIndex, setStepIndex] = React.useState(0);
   const theme = useUserStore((state) => state.theme);
+  const seekerAvailable = useSeekerAvailable();
   const insets = useSafeAreaInsets();
   const topPadding = getScreenTopPadding(insets);
   const { width: windowWidth } = useWindowDimensions();
@@ -217,53 +222,63 @@ const OnBoarding = () => {
 
       <View style={styles.footer}>
         {stepIndex === ONBOARDING_STEPS.length - 1 ? (
-          <View style={styles.authButtonsContainer}>
-            <TouchableOpacity
-              style={[
-                styles.signInButton,
-                theme === "dark" && styles.signInButtonDark,
-              ]}
-              onPress={() => {
-                router.push({
-                  pathname: "/auth",
-                  params: { signUp: "0" },
-                });
-              }}
-              activeOpacity={0.7}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Text
+          <View style={styles.authOptions}>
+            {seekerAvailable && SeekerConnectButton ? (
+              <SeekerConnectButton
+                style={styles.seekerButton}
+                variant="sign-in"
+                theme={theme === "dark" ? "dark" : "light"}
+                onPress={() => router.push("/auth/seeker")}
+              />
+            ) : null}
+            <View style={styles.authButtonsContainer}>
+              <TouchableOpacity
                 style={[
-                  styles.signInText,
-                  theme === "dark" && styles.signInTextDark,
+                  styles.signInButton,
+                  theme === "dark" && styles.signInButtonDark,
                 ]}
+                onPress={() => {
+                  router.push({
+                    pathname: "/auth",
+                    params: { signUp: "0" },
+                  });
+                }}
+                activeOpacity={0.7}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                Sign In
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.signUpButton,
-                theme === "dark" && styles.signUpButtonDark,
-              ]}
-              onPress={() => {
-                router.push({
-                  pathname: "/auth",
-                  params: { signUp: "1" },
-                });
-              }}
-              activeOpacity={0.7}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Text
+                <Text
+                  style={[
+                    styles.signInText,
+                    theme === "dark" && styles.signInTextDark,
+                  ]}
+                >
+                  Sign In
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
                 style={[
-                  styles.signUpText,
-                  theme === "dark" && styles.signUpTextDark,
+                  styles.signUpButton,
+                  theme === "dark" && styles.signUpButtonDark,
                 ]}
+                onPress={() => {
+                  router.push({
+                    pathname: "/auth",
+                    params: { signUp: "1" },
+                  });
+                }}
+                activeOpacity={0.7}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                Sign Up
-              </Text>
-            </TouchableOpacity>
+                <Text
+                  style={[
+                    styles.signUpText,
+                    theme === "dark" && styles.signUpTextDark,
+                  ]}
+                >
+                  Sign Up
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         ) : (
           <TouchableOpacity
@@ -446,6 +461,13 @@ const styles = StyleSheet.create({
   },
   getStartedTextDark: {
     color: "#000",
+  },
+  authOptions: {
+    gap: 16,
+  },
+  // The native button cannot measure itself, so it needs an explicit size.
+  seekerButton: {
+    height: 56,
   },
   authButtonsContainer: {
     flexDirection: "row",

@@ -15,8 +15,12 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { enterApp } from "@/utils/navigation";
+import { useSeekerAvailable } from "@/hooks/useSeekerAvailable";
+import { getSeekerConnectButton } from "@/utils/seeker";
 
 WebBrowser.maybeCompleteAuthSession();
+
+const SeekerConnectButton = getSeekerConnectButton();
 
 interface OAuthButtonsProps {
   onLoadingChange?: (loading: boolean) => void;
@@ -25,6 +29,7 @@ interface OAuthButtonsProps {
 export default function OAuthButtons({ onLoadingChange }: OAuthButtonsProps) {
   const [loading, setLoading] = useState<"google" | "apple" | null>(null);
   const theme = useUserStore((state) => state.theme);
+  const seekerAvailable = useSeekerAvailable();
 
   const handleOAuthCallback = async (
     supabaseUser: any,
@@ -187,6 +192,15 @@ export default function OAuthButtons({ onLoadingChange }: OAuthButtonsProps) {
 
   return (
     <View style={styles.container}>
+      {seekerAvailable && SeekerConnectButton ? (
+        <SeekerConnectButton
+          style={styles.seekerButton}
+          variant="sign-in"
+          theme={theme === "dark" ? "dark" : "light"}
+          enabled={loading === null}
+          onPress={() => router.push("/auth/seeker")}
+        />
+      ) : null}
       <TouchableOpacity
         style={[
           styles.button,
@@ -273,6 +287,11 @@ const styles = StyleSheet.create({
   },
   buttonTextDark: {
     color: "#E0E0E0",
+  },
+  // The native button cannot measure itself, so it needs an explicit size.
+  seekerButton: {
+    width: "100%",
+    height: 56,
   },
   appleButton: {
     width: "100%",

@@ -6,6 +6,7 @@ import {
   THEME_STORAGE_KEY,
   writeStoredTheme,
 } from "@/utils/design";
+import { disconnectSeeker } from "@/utils/seeker";
 import { supabase } from "@/utils/supabase";
 import { syncEddyXpWidgetFromUser } from "@/utils/syncEddyXpWidget";
 import {
@@ -369,6 +370,8 @@ const useUserStore = create<UserState>((set, get) => ({
     } catch {
       // Local state is already cleared.
     }
+    // Let the next person on this phone sign in with their own wallet.
+    await disconnectSeeker();
   },
 
   clearAllUserData: async () => {
@@ -391,6 +394,7 @@ const useUserStore = create<UserState>((set, get) => ({
         "lastReviewRequest",
         THEME_STORAGE_KEY,
       ]);
+      await disconnectSeeker();
     } catch (error) {
       //console.error("Clear all user data failed:", error);
       throw error;
