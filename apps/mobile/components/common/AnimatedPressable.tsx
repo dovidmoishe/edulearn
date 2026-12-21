@@ -63,15 +63,17 @@ export const AnimatedPressable: React.FC<AnimatedPressableProps> = React.memo(
         }
 
         if (animationType === "spring") {
-          scaleValue.value = withSpring(scale, {
-            damping: 15,
-            stiffness: 300,
-          });
+          scaleValue.set(
+            withSpring(scale, {
+              damping: 15,
+              stiffness: 300,
+            }),
+          );
         } else {
-          scaleValue.value = withTiming(scale, { duration });
+          scaleValue.set(withTiming(scale, { duration }));
         }
 
-        opacity.value = withTiming(0.7, { duration: 100 });
+        opacity.set(withTiming(0.7, { duration: 100 }));
 
         onPressIn?.(event);
       },
@@ -90,15 +92,17 @@ export const AnimatedPressable: React.FC<AnimatedPressableProps> = React.memo(
     const handlePressOut = React.useCallback(
       (event: any) => {
         if (animationType === "spring") {
-          scaleValue.value = withSpring(1, {
-            damping: 15,
-            stiffness: 300,
-          });
+          scaleValue.set(
+            withSpring(1, {
+              damping: 15,
+              stiffness: 300,
+            }),
+          );
         } else {
-          scaleValue.value = withTiming(1, { duration });
+          scaleValue.set(withTiming(1, { duration }));
         }
 
-        opacity.value = withTiming(1, { duration: 150 });
+        opacity.set(withTiming(1, { duration: 150 }));
 
         onPressOut?.(event);
       },

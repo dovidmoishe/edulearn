@@ -24,11 +24,11 @@ const ChatScreen = () => {
     () => chatIdFromNav || generateUUID(),
   );
 
-  useEffect(() => {
-    if (chatIdFromNav && chatIdFromNav !== currentChatId) {
-      setCurrentChatId(chatIdFromNav);
-    }
-  }, [chatIdFromNav, currentChatId]);
+  const [syncedNavChatId, setSyncedNavChatId] = useState(chatIdFromNav);
+  if (chatIdFromNav !== syncedNavChatId) {
+    setSyncedNavChatId(chatIdFromNav);
+    if (chatIdFromNav) setCurrentChatId(chatIdFromNav);
+  }
 
   useEffect(() => {
     const loadChatAndMessages = async () => {

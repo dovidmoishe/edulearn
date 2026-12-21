@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import React, { useEffect } from "react";
+import React, { useEffect, useEffectEvent } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
   Easing,
@@ -24,6 +24,23 @@ type ToastProps = {
   onDismiss?: () => void;
 };
 
+const triggerHaptic = (toastType: ToastType) => {
+  switch (toastType) {
+    case "success":
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      break;
+    case "error":
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      break;
+    case "warning":
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      break;
+    case "info":
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      break;
+  }
+};
+
 const Toast = ({
   visible,
   type,
@@ -35,60 +52,42 @@ const Toast = ({
   const scale = useSharedValue(0);
   const contentOpacity = useSharedValue(0);
 
-  useEffect(() => {
-    if (visible) {
-      triggerHaptic(type);
-      scale.value = withSpring(1, { damping: 18, stiffness: 200, mass: 0.8 });
-      contentOpacity.value = withDelay(
-        150,
-        withTiming(1, { duration: 200, easing: Easing.out(Easing.ease) }),
-      );
-
-      if (duration > 0) {
-        const timer = setTimeout(() => {
-          handleDismiss();
-        }, duration);
-        return () => clearTimeout(timer);
-      }
-    } else {
-      scale.value = withTiming(0, {
-        duration: 250,
-        easing: Easing.in(Easing.ease),
-      });
-      contentOpacity.value = withTiming(0, { duration: 150 });
-    }
-  }, [visible, contentOpacity, duration, type, scale]);
-
-  const triggerHaptic = (toastType: ToastType) => {
-    switch (toastType) {
-      case "success":
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        break;
-      case "error":
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        break;
-      case "warning":
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        break;
-      case "info":
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        break;
-    }
-  };
-
   const handleDismiss = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    contentOpacity.value = withTiming(0, { duration: 100 });
-    scale.value = withTiming(
-      0,
-      { duration: 250, easing: Easing.in(Easing.ease) },
-      () => {
+    contentOpacity.set(withTiming(0, { duration: 100 }));
+    scale.set(
+      withTiming(0, { duration: 250, easing: Easing.in(Easing.ease) }, () => {
         if (onDismiss) {
           runOnJS(onDismiss)();
         }
-      },
+      }),
     );
   };
+
+  const dismissAfterTimeout = useEffectEvent(() => handleDismiss());
+
+  useEffect(() => {
+    if (visible) {
+      triggerHaptic(type);
+      scale.set(withSpring(1, { damping: 18, stiffness: 200, mass: 0.8 }));
+      contentOpacity.set(
+        withDelay(
+          150,
+          withTiming(1, { duration: 200, easing: Easing.out(Easing.ease) }),
+        ),
+      );
+
+      if (duration > 0) {
+        const timer = setTimeout(dismissAfterTimeout, duration);
+        return () => clearTimeout(timer);
+      }
+    } else {
+      scale.set(
+        withTiming(0, { duration: 250, easing: Easing.in(Easing.ease) }),
+      );
+      contentOpacity.set(withTiming(0, { duration: 150 }));
+    }
+  }, [visible, contentOpacity, duration, type, scale]);
 
   const pillAnimatedStyle = useAnimatedStyle(() => ({
     transform: [

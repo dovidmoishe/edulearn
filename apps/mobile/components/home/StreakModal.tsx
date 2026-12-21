@@ -121,8 +121,10 @@ export function StreakModal({
         shouldRouteThroughEarpiece: false,
       });
 
+      // expo-audio exposes volume only as a writable property on the player.
+      // eslint-disable-next-line react-hooks/immutability
       sparkPlayer.volume = 0.22;
-      sparkPlayer.playbackRate = 1.05;
+      sparkPlayer.setPlaybackRate(1.05);
       await sparkPlayer.seekTo(0);
       sparkPlayer.play();
     } catch {
@@ -184,10 +186,12 @@ export function StreakModal({
 
     const cleanup = animateCountUp();
     if (!reduceMotionEnabled) {
-      glowPulse.value = withRepeat(
-        withTiming(1, { duration: 520, easing: Easing.out(Easing.ease) }),
-        -1,
-        true,
+      glowPulse.set(
+        withRepeat(
+          withTiming(1, { duration: 520, easing: Easing.out(Easing.ease) }),
+          -1,
+          true,
+        ),
       );
     }
 
@@ -230,13 +234,13 @@ export function StreakModal({
   React.useEffect(() => {
     if (visible) return;
     // Reset to the "closed" pose so the next open always feels intentional.
-    cardOpacity.value = 0;
-    cardScale.value = 0.92;
-    cardTranslateY.value = 10;
-    heroOpacity.value = 0;
-    heroTranslateY.value = 8;
+    cardOpacity.set(0);
+    cardScale.set(0.92);
+    cardTranslateY.set(10);
+    heroOpacity.set(0);
+    heroTranslateY.set(8);
     cancelAnimation(glowPulse);
-    glowPulse.value = 0;
+    glowPulse.set(0);
     setDisplayStreak(0);
     setShowConfetti(false);
   }, [
@@ -275,15 +279,19 @@ export function StreakModal({
 
     if (reduceMotionEnabled) return;
 
-    mascotScale.value = withSequence(
-      withSpring(1.06, { damping: 14, stiffness: 280 }),
-      withSpring(1, { damping: 14, stiffness: 280 }),
+    mascotScale.set(
+      withSequence(
+        withSpring(1.06, { damping: 14, stiffness: 280 }),
+        withSpring(1, { damping: 14, stiffness: 280 }),
+      ),
     );
-    mascotRotate.value = withSequence(
-      withTiming(-6, { duration: 80 }),
-      withTiming(6, { duration: 120 }),
-      withTiming(-4, { duration: 120 }),
-      withTiming(0, { duration: 80 }),
+    mascotRotate.set(
+      withSequence(
+        withTiming(-6, { duration: 80 }),
+        withTiming(6, { duration: 120 }),
+        withTiming(-4, { duration: 120 }),
+        withTiming(0, { duration: 80 }),
+      ),
     );
 
     setConfettiKey((k) => k + 1);

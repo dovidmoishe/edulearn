@@ -1,6 +1,6 @@
 import useUserStore from "@/core/userState";
 import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { StyleSheet, Text, View, TouchableOpacity } from "react-native";
 import { router } from "expo-router";
 
@@ -17,14 +17,12 @@ const DailyCheckInStreak: React.FC<StreakProps> = ({
 }) => {
   const { user, theme } = useUserStore();
   const currentStreak = streak !== undefined ? streak : user?.streak || 0;
-  const [showWarning, setShowWarning] = useState(false);
-
-  useEffect(() => {
-    const lastLogin = new Date(user?.lastLoggedIn || Date.now());
-    const hoursSinceLogin =
-      (Date.now() - lastLogin.getTime()) / (1000 * 60 * 60);
-    setShowWarning(hoursSinceLogin > 20 && currentStreak >= 3);
-  }, [user?.lastLoggedIn, currentStreak]);
+  const [mountedAt] = useState(() => Date.now());
+  const lastLoginMs = user?.lastLoggedIn
+    ? new Date(user.lastLoggedIn).getTime()
+    : mountedAt;
+  const hoursSinceLogin = (mountedAt - lastLoginMs) / (1000 * 60 * 60);
+  const showWarning = hoursSinceLogin > 20 && currentStreak >= 3;
 
   const getActiveDays = (streak: number) => {
     const todayIndex = new Date().getDay();

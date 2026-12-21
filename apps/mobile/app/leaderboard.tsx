@@ -108,9 +108,12 @@ const Leaderboard = () => {
   const from = page * itemsPerPage;
   const to = Math.min((page + 1) * itemsPerPage, displayUsers.length);
 
-  useEffect(() => {
+  const pageResetKey = `${activeTab}:${itemsPerPage}`;
+  const [lastPageResetKey, setLastPageResetKey] = useState(pageResetKey);
+  if (pageResetKey !== lastPageResetKey) {
+    setLastPageResetKey(pageResetKey);
     setPage(0);
-  }, [itemsPerPage, activeTab]);
+  }
 
   const getLevelColor = (level: string) => {
     switch (level?.toLowerCase()) {
