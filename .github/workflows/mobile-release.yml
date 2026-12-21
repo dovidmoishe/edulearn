@@ -1,0 +1,141 @@
+name: mobile release
+
+# Ships the Android app to the Solana dApp Store when a GitHub release tagged
+# `mobile-v<version>` is published, for example `mobile-v2.6.0`. The tag must
+# match `version` in apps/mobile/app.config.js, and `android.versionCode` there
+# must be higher than the live dApp Store release.
+#
+# Run it by hand (Actions > mobile release > Run workflow) to build, sign and
+# validate the selected branch without submitting. Manual runs only work once
+# this file is on the default branch. Set the repository variable
+# DAPP_STORE_DRY_RUN to `true` to make releases dry runs too.
+#
+# The build job runs the app's whole toolchain (npm packages, Gradle plugins)
+# and has no secrets. Only the publish job, which runs nothing but
+# dovidmoishe/dapp-store-publish and the Android SDK's signing tools, gets them.
+#
+# Repository variables (public values compiled into the app):
+#   EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON, EXPO_PUBLIC_API_BASE_URL
+# Optional: DAPP_STORE_LIVE_VERSION_CODE, the live release's versionCode.
+#
+# Secrets of the `dapp-store` environment (restrict it to `mobile-v*` tags and
+# require a reviewer):
+#   ANDROID_KEYSTORE_BASE64     the keystore of the live dApp Store release,
+#                               base64-encoded (download it with
+#                               `eas credentials -p android`)
+#   ANDROID_KEYSTORE_PASSWORD   its password
+#   ANDROID_KEY_ALIAS           the key alias
+#   ANDROID_KEY_PASSWORD        the key password
+#   DAPP_STORE_API_KEY          publisher portal API key
+#   DAPP_STORE_SIGNER_KEYPAIR   Solana keypair (id.json) holding >= 0.016 SOL
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+  # Changes to this workflow build the APK to prove the build still works.
+  # Pull requests never reach the publish job.
+  pull_request:
+    paths:
+      - .github/workflows/mobile-release.yml
+
+concurrency:
+  group: mobile-release-${{ github.event.release.tag_name || github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  build:
+    if: ${{ github.event_name != 'release' || startsWith(github.event.release.tag_name, 'mobile-v') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      CI: true
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON }}
+      EXPO_PUBLIC_API_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Check the app settings
+        run: |
+          for name in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_ANON EXPO_PUBLIC_API_BASE_URL; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Set the repository variable $name"
+              exit 1
+            fi
+          done
+      - name: Install
+        run: pnpm install --frozen-lockfile --filter "mobile..."
+      - name: Check the tag matches the app version
+        if: ${{ github.event_name == 'release' }}
+        working-directory: apps/mobile
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="$(npx expo config --type public --json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')"
+          if [[ "$TAG" != "mobile-v$version" ]]; then
+            echo "::error::Tag $TAG does not match app version $version (expected mobile-v$version)"
+            exit 1
+          fi
+      - name: Generate the Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+      # Seeker and Saga are arm64 phones; one ABI keeps the APK small.
+      - name: Build the release APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: ${{ github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: dapp-store
+    permissions:
+      contents: write # to add the result and the APK to the release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk
+          path: apk
+      # Expo signs release builds with the debug key; the action re-signs with
+      # the dApp Store key, then submits the update.
+      - id: dapp-store
+        uses: dovidmoishe/dapp-store-publish@5c2138fb739f57fb8a979b481d764ec9387d3374
+        with:
+          apk-path: apk/app-release.apk
+          keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.ANDROID_KEY_ALIAS }}
+          key-password: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          api-key: ${{ secrets.DAPP_STORE_API_KEY }}
+          signer-keypair: ${{ secrets.DAPP_STORE_SIGNER_KEYPAIR }}
+          # Optional: the live versionCode, so a release that forgot to bump it
+          # fails before submitting.
+          previous-version-code: ${{ vars.DAPP_STORE_LIVE_VERSION_CODE }}
+          dry-run: ${{ github.event_name != 'release' || vars.DAPP_STORE_DRY_RUN == 'true' }}
+      - name: Attach the signed APK to the release
+        if: ${{ github.event_name == 'release' && vars.DAPP_STORE_DRY_RUN != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          APK: ${{ steps.dapp-store.outputs.apk-path }}
+          VERSION: ${{ steps.dapp-store.outputs.version-name }}
+        run: |
+          cp "$APK" "edulearn-$VERSION.apk"
+          gh release upload "$TAG" "edulearn-$VERSION.apk" --clobber --repo "$GITHUB_REPOSITORY"
