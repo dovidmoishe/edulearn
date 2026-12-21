@@ -8,8 +8,6 @@ import { createClient } from "../../utils/supabase/client";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { UserService } from "../../services/user.service";
-import { generateUUID } from '@/lib/utils';
 import OAuthButtons from "./OAuthButtons";
 
 
@@ -201,46 +199,6 @@ const Signup = () => {
           return;
         }
 
-        toast.info("Creating your account...", {
-          description: "Please wait while we set up your account.",
-        });
-
-        try {
-          const userService = new UserService();
-          const userId = generateUUID();
-          
-          const newUser = await userService.createUser({
-            id: userId,
-            name: formData.name,
-            email: formData.email,
-            referredBy: formData.referralCode,
-            username: formData.username
-          });
-
-          if (!newUser) {
-            toast.error("Sign up failed", {
-              description: "Failed to create account. Please try again.",
-            });
-            setLoading(false);
-            return;
-          }
-        
-        } catch (dbError: unknown) {
-          const error = dbError as { response?: { data?: { message?: string } }; message?: string };
-          const errorMessage = error?.response?.data?.message || error?.message || "Unknown error";
-          
-          if (errorMessage.toLowerCase().includes('already exists') || errorMessage.toLowerCase().includes('duplicate')) {
-            toast.error("Account already exists", {
-              description: "This email is already registered. Please try logging in instead.",
-            });
-          } else {
-            toast.error("Sign up failed", {
-              description: `Error: ${errorMessage}`,
-            });
-          }
-          setLoading(false);
-          return;
-        }
       }
 
       const supabase = createClient();
@@ -253,11 +211,6 @@ const Signup = () => {
           description: error.message,
         });
         
-        if (!isLogin) {
-          toast.error("Partial account created", {
-            description: "Database user created but email verification failed. Please contact support.",
-          });
-        }
         return;
       }
 
@@ -267,7 +220,14 @@ const Signup = () => {
       });
 
       if (!isLogin) {
+        // The account is created after the code is verified, so the API can
+        // tie it to the signed-in user.
         params.append('isLogin', 'false');
+        params.append('name', formData.name);
+        params.append('username', formData.username);
+        if (formData.referralCode) {
+          params.append('referralCode', formData.referralCode);
+        }
       }
 
       router.push(`/auth/verify?${params.toString()}`);

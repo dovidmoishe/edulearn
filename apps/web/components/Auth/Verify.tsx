@@ -115,10 +115,28 @@ const Verify = () => {
         return;
       }
 
-      setLoadingText("Loading your profile...");
-      
       try {
         const userService = new UserService();
+
+        if (!isLogin) {
+          setLoadingText("Creating your account...");
+          try {
+            await userService.createUser({
+              name: searchParams.get("name") || undefined,
+              username: searchParams.get("username") || undefined,
+              referredBy: searchParams.get("referralCode") || undefined,
+            });
+          } catch (createError: unknown) {
+            const error = createError as { response?: { data?: { message?: string } }; message?: string };
+            const message = (error?.response?.data?.message || error?.message || "").toLowerCase();
+            // Retrying a code after a slow first attempt is fine.
+            if (!message.includes("already exists") && !message.includes("duplicate")) {
+              throw createError;
+            }
+          }
+        }
+
+        setLoadingText("Loading your profile...");
         const userData = await userService.getUser(email);
         
         if (!userData) {
