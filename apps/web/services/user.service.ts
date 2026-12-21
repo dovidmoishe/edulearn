@@ -118,16 +118,6 @@ export class UserService {
         }
     }
 
-    async useReferralCode(code: string): Promise<{ referrer: string }> {
-        try {
-            const response = await httpClient.post(`/auth/referral?code=${code}`);
-            return response.data;
-        } catch (error) {
-            console.error("Error using referral code:", error);
-            throw error;
-        }
-    }
-
     async deductCredits(userId: string): Promise<{ credits: number }> {
         try {
             const response = await httpClient.put(`/auth/deduct-credits/${userId}`, {});

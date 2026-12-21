@@ -84,14 +84,6 @@ export class UserService extends BaseService {
     return response.data!;
   }
 
-  async useReferralCode(code: string): Promise<{ referrer: string }> {
-    const response = await this.executeRequest(
-      this.getClient().post(`/auth/referral?code=${code}`),
-    );
-    if (response.error) throw response.error;
-    return response.data!;
-  }
-
   async getLeaderboard(): Promise<{ users: LeaderboardUser[] }> {
     const response = await this.executeRequest(
       this.getClient().get("/auth/leaderboard"),
