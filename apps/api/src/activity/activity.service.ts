@@ -341,9 +341,24 @@ export class ActivityService {
 
   async getUserWithActivities(
     userId: string,
-  ): Promise<{ user: User; activities: any[] }> {
+  ): Promise<{ user: Partial<User>; activities: any[] }> {
     try {
-      const userData = await db.select().from(user).where(eq(user.id, userId));
+      // Any signed-in user can view a profile, so only public fields leave.
+      const userData = await db
+        .select({
+          id: user.id,
+          name: user.name,
+          username: user.username,
+          profilePictureURL: user.profilePictureURL,
+          learning: user.learning,
+          level: user.level,
+          xp: user.xp,
+          streak: user.streak,
+          verified: user.verified,
+          quizCompleted: user.quizCompleted,
+        })
+        .from(user)
+        .where(eq(user.id, userId));
       if (!userData.length) {
         throw new Error(`User with id ${userId} not found`);
       }
