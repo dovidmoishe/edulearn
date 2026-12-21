@@ -31,11 +31,15 @@ function maskEmailHint(email: string) {
 }
 
 const VerifyOtp = (_props: Props) => {
-  const { email, isReviewer, isLogin } = useLocalSearchParams<{
-    email: string;
-    isReviewer?: string;
-    isLogin?: string;
-  }>();
+  const { email, isReviewer, isLogin, name, username, referralCode } =
+    useLocalSearchParams<{
+      email: string;
+      isReviewer?: string;
+      isLogin?: string;
+      name?: string;
+      username?: string;
+      referralCode?: string;
+    }>();
 
   const [otp, setOtp] = useState("");
   const [reviewerPassword, setReviewerPassword] = useState("");
@@ -161,6 +165,22 @@ const VerifyOtp = (_props: Props) => {
     }
   };
 
+  const createAccount = async (userService: UserService) => {
+    try {
+      await userService.createUser({
+        name: name || "",
+        username: username || "",
+        referralCode: referralCode || "",
+      });
+    } catch (error: any) {
+      const message = String(
+        error?.response?.data?.message || error?.message || "",
+      ).toLowerCase();
+      // Retrying after a dropped connection finds the account already made.
+      if (!message.includes("already exists")) throw error;
+    }
+  };
+
   const handleSubmit = async () => {
     if (isReviewer === "1") return handleReviewerLogin();
 
@@ -209,6 +229,10 @@ const VerifyOtp = (_props: Props) => {
 
         try {
           const userService = new UserService();
+          if (isLogin === "0") {
+            setLoadingText("Creating your account...");
+            await createAccount(userService);
+          }
           const userData = await userService.getUser(data.user.email || "");
 
           if (!userData) {

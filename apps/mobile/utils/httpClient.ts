@@ -13,15 +13,6 @@ const httpClient = axios.create({
 httpClient.interceptors.request.use(
   async (config) => {
     try {
-      const unauthenticatedEndpoints = ["/auth/signup"];
-      const isUnauthenticatedEndpoint = unauthenticatedEndpoints.some(
-        (endpoint) => config.url?.includes(endpoint),
-      );
-
-      if (isUnauthenticatedEndpoint) {
-        return config;
-      }
-
       const {
         data: { session },
       } = await supabase.auth.getSession();

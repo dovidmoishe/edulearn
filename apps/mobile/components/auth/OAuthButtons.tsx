@@ -31,26 +31,25 @@ export default function OAuthButtons({ onLoadingChange }: OAuthButtonsProps) {
   const theme = useUserStore((state) => state.theme);
   const seekerAvailable = useSeekerAvailable();
 
-  const handleOAuthCallback = async (
-    supabaseUser: any,
-    provider: "google" | "apple",
-    providerId: string,
-  ) => {
+  const handleOAuthCallback = async (supabaseUser: any) => {
     const API_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 
     try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      // The API takes the account's identity from this token.
       const response = await fetch(`${API_URL}/auth/oauth/callback`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session?.access_token ?? ""}`,
+        },
         body: JSON.stringify({
-          supabaseUserId: supabaseUser.id,
-          email: supabaseUser.email,
           name:
             supabaseUser.user_metadata?.full_name ||
             supabaseUser.user_metadata?.name ||
             "",
-          provider: provider,
-          providerId: providerId,
         }),
       });
 
@@ -121,11 +120,7 @@ export default function OAuthButtons({ onLoadingChange }: OAuthButtonsProps) {
             }
 
             if (sessionData?.user) {
-              await handleOAuthCallback(
-                sessionData.user,
-                "google",
-                sessionData.user.id,
-              );
+              await handleOAuthCallback(sessionData.user);
             }
           }
         }

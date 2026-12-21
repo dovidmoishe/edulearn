@@ -223,51 +223,6 @@ const Auth = () => {
         return;
       }
 
-      if (isSignUp) {
-        try {
-          const { UserService } = await import("@/services/auth.service");
-          const { generateUUID } = await import("@/utils/constants");
-          const userService = new UserService();
-          const userId = generateUUID();
-
-          const newUser = await userService.createUser({
-            id: userId,
-            name: formData.name,
-            email: formData.email,
-            referralCode: formData.referralCode || "",
-            username: formData.username,
-          });
-
-          if (!newUser) {
-            Alert.alert(
-              "Sign Up Failed",
-              "Failed to create account. Please try again.",
-            );
-            setLoading(false);
-            return;
-          }
-        } catch (dbError: any) {
-          const errorMessage =
-            dbError?.response?.data?.message ||
-            dbError?.message ||
-            "Unknown error";
-
-          if (
-            errorMessage.toLowerCase().includes("already exists") ||
-            errorMessage.toLowerCase().includes("duplicate")
-          ) {
-            Alert.alert(
-              "Account Already Exists",
-              "This email is already registered. Please try logging in instead.",
-            );
-          } else {
-            Alert.alert("Sign Up Failed", `Error: ${errorMessage}`);
-          }
-          setLoading(false);
-          return;
-        }
-      }
-
       const { error } = await supabase.auth.signInWithOtp({
         email: formData.email,
       });
@@ -287,21 +242,22 @@ const Auth = () => {
           Alert.alert("Authentication Error", error.message);
         }
 
-        if (isSignUp) {
-          Alert.alert(
-            "Partial Account Created",
-            "Database user created but email verification failed. Please contact support.",
-          );
-        }
         return;
       }
 
+      // The account is created after the code is verified, so it is keyed
+      // to the signed-in user.
       router.push({
         pathname: "/auth/verifyOtp",
-        params: {
-          email: formData.email,
-          isLogin: isSignUp ? "0" : "1",
-        },
+        params: isSignUp
+          ? {
+              email: formData.email,
+              isLogin: "0",
+              name: formData.name,
+              username: formData.username,
+              referralCode: formData.referralCode || "",
+            }
+          : { email: formData.email, isLogin: "1" },
       });
     } catch (err) {
       Alert.alert(
