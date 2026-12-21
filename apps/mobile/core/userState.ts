@@ -1,5 +1,4 @@
 import { User } from "@/interface/User";
-import { ActivityService } from "@/services/activity.service";
 import { UserService } from "@/services/auth.service";
 import {
   readStoredTheme,
@@ -44,17 +43,6 @@ interface UserState {
   setUser: (user: User) => void;
   logout: () => Promise<void>;
   clearAllUserData: () => Promise<void>;
-  updateUserPoints: ({
-    userId,
-    title,
-    type,
-    xpEarned,
-  }: {
-    userId: string;
-    title: string;
-    type: "quiz" | "chat" | "streak";
-    xpEarned: number;
-  }) => void;
   updateLevel: (
     level: "novice" | "beginner" | "intermediate" | "advanced" | "expert",
   ) => void;
@@ -74,7 +62,6 @@ interface UserState {
 }
 
 const userService = new UserService();
-const activityService = new ActivityService();
 
 const calculateAndUpdateStreak = async (
   user: User,
@@ -100,7 +87,6 @@ const calculateAndUpdateStreak = async (
         (1000 * 60 * 60 * 24),
     );
 
-    const previousStreak = user.streak || 0;
     let newStreak: number;
 
     if (daysDiff === 0) {
@@ -111,16 +97,8 @@ const calculateAndUpdateStreak = async (
       newStreak = 1;
     }
 
+    // The server grants and records the streak bonus XP itself.
     await userService.updateUserStreak(user.id, newStreak);
-
-    if (newStreak > previousStreak && newStreak >= 3) {
-      await activityService.createActivity({
-        userId: user.id,
-        type: "streak",
-        title: `${newStreak}-day XP Streak Bonus`,
-        xpEarned: 1,
-      });
-    }
 
     return newStreak;
   } catch {
@@ -255,41 +233,6 @@ const useUserStore = create<UserState>((set, get) => ({
       inFlightUserLoad = null;
     });
     return inFlightUserLoad;
-  },
-
-  updateUserPoints: ({
-    type,
-    title,
-    xpEarned,
-  }: {
-    type: "quiz" | "streak" | "chat";
-    title: string;
-    xpEarned: number;
-  }) => {
-    const currentUser = get().user;
-    if (!currentUser || !currentUser.email) return;
-
-    set((state) => ({
-      user: state.user
-        ? { ...state.user, xp: (state.user.xp || 0) + xpEarned }
-        : null,
-    }));
-    const updatedUser = get().user;
-    syncEddyXpWidgetFromUser(updatedUser);
-    if (updatedUser) {
-      useLeaderboardStore
-        .getState()
-        .syncCachedUser(updatedUser, { includeAllTimeXp: true });
-    }
-
-    activityService
-      .createActivity({
-        userId: currentUser?.id as unknown as string,
-        title,
-        type,
-        xpEarned,
-      })
-      .catch(() => {});
   },
 
   updateUserPointsFromQuiz: (xpEarned: number) => {
