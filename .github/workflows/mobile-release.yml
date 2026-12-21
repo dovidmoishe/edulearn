@@ -32,11 +32,6 @@ on:
   release:
     types: [published]
   workflow_dispatch:
-  # Changes to this workflow build the APK to prove the build still works.
-  # Pull requests never reach the publish job.
-  pull_request:
-    paths:
-      - .github/workflows/mobile-release.yml
 
 concurrency:
   group: mobile-release-${{ github.event.release.tag_name || github.ref }}
@@ -102,7 +97,6 @@ jobs:
 
   publish:
     needs: build
-    if: ${{ github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: dapp-store
