@@ -34,13 +34,6 @@ interface UserEarningsResponse {
   hasEarnings: boolean;
 }
 
-interface DecryptPrivateKeyResponse {
-  success: boolean;
-  publicKey?: string;
-  error?: string;
-  privateKey?: string;
-}
-
 export interface DeviceInfo {
   uuid: string;
   device: string;
@@ -210,23 +203,6 @@ export class WalletService extends BaseService {
     );
     if (response.error) throw response.error;
     return response.data;
-  }
-
-  async decryptPrivateKey(userId: string): Promise<DecryptPrivateKeyResponse> {
-    const response = await this.executeRequest(
-      this.getClient().post("/wallet/decrypt-private-key", { userId }),
-    );
-    if (response.error) {
-      return {
-        success: false,
-        error: "Failed to decrypt private key",
-      };
-    }
-    return {
-      success: response.data?.success ?? false,
-      publicKey: response.data?.publicKey,
-      privateKey: response.data?.privateKey,
-    };
   }
 
   formatSolAmount(lamports: number): string {
