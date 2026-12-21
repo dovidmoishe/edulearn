@@ -47,7 +47,7 @@ describe('QuizzesService', () => {
   const insertMock = (db as any).insert as jest.Mock;
 
   const activityService = {
-    submitQuiz: jest.fn(),
+    recordGradedQuiz: jest.fn(),
   };
   const remindersService = {
     enqueueEvaluation: jest.fn(),
@@ -57,7 +57,7 @@ describe('QuizzesService', () => {
     selectMock.mockReset();
     updateMock.mockReset();
     insertMock.mockReset();
-    activityService.submitQuiz.mockReset();
+    activityService.recordGradedQuiz.mockReset();
     remindersService.enqueueEvaluation.mockReset();
     remindersService.enqueueEvaluation.mockResolvedValue(undefined);
 
@@ -110,7 +110,7 @@ describe('QuizzesService', () => {
       ]),
     );
 
-    activityService.submitQuiz.mockResolvedValue({
+    activityService.recordGradedQuiz.mockResolvedValue({
       xpEarned: 1,
       activity: { id: 'act-1' },
     });
@@ -137,6 +137,43 @@ describe('QuizzesService', () => {
       explanation: 'Solana is a high-throughput blockchain.',
       isCorrect: true,
     });
+  });
+
+  it('rejects an attempt that answers the same question twice', async () => {
+    jest.spyOn(service as any, 'getQuizByIdOrThrow').mockResolvedValue({
+      id: 'quiz-1',
+      title: 'Test Quiz',
+      questions: [
+        {
+          question: 'What is Solana?',
+          options: ['A', 'B', 'C', 'D'],
+          correctAnswer: 'A',
+          explanation: 'Solana is a high-throughput blockchain.',
+        },
+      ],
+    });
+    selectMock.mockReturnValueOnce(
+      makeQuery([
+        {
+          id: 'part-1',
+          userId: 'user-1',
+          quizId: 'quiz-1',
+          submittedAt: null,
+        },
+      ]),
+    );
+
+    await expect(
+      service.submitAttempt('quiz-1', 'user-1', {
+        userId: 'user-1',
+        participationId: 'part-1',
+        answers: [
+          { questionIndex: 0, selectedAnswer: 'A' },
+          { questionIndex: 0, selectedAnswer: 'A' },
+        ],
+      }),
+    ).rejects.toThrow('Invalid questionIndex 0');
+    expect(activityService.recordGradedQuiz).not.toHaveBeenCalled();
   });
 
   it('persists quiz generation metadata on publish', async () => {
