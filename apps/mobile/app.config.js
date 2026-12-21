@@ -115,7 +115,6 @@ export default {
           iosDisplayInForeground: true,
         },
       ],
-      "expo-quick-actions",
       [
         "expo-widgets",
         {
