@@ -11,7 +11,10 @@ import {
 import { Inject, Injectable, Logger, forwardRef } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
 import * as jwt from 'jsonwebtoken';
-import { resolveAccountId } from 'src/auth/guards/resolve-user-id';
+import {
+  resolveAccountId,
+  type AuthTokenPayload,
+} from 'src/auth/guards/resolve-user-id';
 import { RedisService } from '../redis/redis.service';
 import { CommunityService } from '../community/community.service';
 import { RealtimePublisherService } from './realtime.publisher';
@@ -69,7 +72,9 @@ export class RealtimeGateway
         return;
       }
 
-      const payload: any = jwt.verify(token, jwtSecret);
+      const verified = jwt.verify(token, jwtSecret);
+      const payload: AuthTokenPayload | null =
+        typeof verified === 'string' ? null : verified;
       if (!payload?.sub) {
         this.logger.warn(`Client ${client.id} rejected: Invalid token`);
         client.disconnect();
@@ -77,7 +82,7 @@ export class RealtimeGateway
       }
 
       await resolveAccountId(payload);
-      const userId = payload.sub as string;
+      const userId = payload.sub;
       client.userId = userId;
       (client.data as { userId?: string }).userId = userId;
       this.disconnectWhenTokenExpires(client, payload.exp);
@@ -85,9 +90,7 @@ export class RealtimeGateway
         .getDisplayNameForSocket(userId)
         .catch(() => null);
       client.username =
-        resolvedName ??
-        displayNameFromJwtClaims(payload as Record<string, unknown>) ??
-        'User';
+        resolvedName ?? displayNameFromJwtClaims(payload) ?? 'User';
 
       await this.redisService.addOnlineUser(userId);
       const onlineCount = await this.redisService.getOnlineUsersCount();
