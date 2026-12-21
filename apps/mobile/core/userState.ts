@@ -129,6 +129,8 @@ const calculateAndUpdateStreak = async (
   }
 };
 
+let inFlightUserLoad: Promise<void> | null = null;
+
 /** Clears every store that holds data belonging to the signed-in user. */
 const resetUserScopedStores = () => {
   syncEddyXpWidgetFromUser(null);
@@ -185,65 +187,72 @@ const useUserStore = create<UserState>((set, get) => ({
     set({ user });
     return user;
   },
-  setUserAsync: async () => {
-    set({ isLoading: true });
-    try {
-      const {
-        data: { user: authUser },
-        error,
-      } = await supabase.auth.getUser();
+  setUserAsync: () => {
+    // The splash screen and the auth listener both load the user at launch;
+    // share one request so the streak is only calculated once.
+    inFlightUserLoad ??= (async () => {
+      set({ isLoading: true });
+      try {
+        const {
+          data: { user: authUser },
+          error,
+        } = await supabase.auth.getUser();
 
-      if (error) {
-        //console.error("Supabase auth error:", error);
-        return;
+        if (error) {
+          //console.error("Supabase auth error:", error);
+          return;
+        }
+
+        if (!authUser || !authUser.email) {
+          return;
+        }
+
+        const userFromDB = await userService.getUser(authUser.email);
+
+        if (!userFromDB) {
+          return;
+        }
+
+        const updatedStreak = await calculateAndUpdateStreak(
+          userFromDB,
+          userFromDB.lastLoggedIn,
+        );
+        const userData = {
+          id: userFromDB.id,
+          name: userFromDB.name || "User",
+          email: authUser.email,
+          address: userFromDB.address || null,
+          credits: userFromDB.credits || 0,
+          xp: userFromDB.xp || 0,
+          streak: updatedStreak,
+          referralCode: userFromDB.referralCode || "",
+          level: userFromDB.level || "beginner",
+          referralCount: userFromDB.referralCount || 0,
+          username: userFromDB.username || "User",
+          referredBy: userFromDB.referredBy || null,
+          quizCompleted: userFromDB.quizCompleted,
+          isPremium: userFromDB.isPremium || false,
+          profilePictureURL: userFromDB.profilePictureURL || null,
+          quizLimit: userFromDB.quizLimit,
+        };
+
+        set({ user: userData });
+        syncEddyXpWidgetFromUser(userData);
+        useLeaderboardStore
+          .getState()
+          .syncCachedUser(userData, { includeAllTimeXp: true });
+
+        await get().fetchWalletBalance();
+      } catch (error) {
+        //console.error("Failed to fetch user data:", error);
+        throw error;
+      } finally {
+        set({ isLoading: false });
       }
-
-      if (!authUser || !authUser.email) {
-        return;
-      }
-
-      const userFromDB = await userService.getUser(authUser.email);
-
-      if (!userFromDB) {
-        return;
-      }
-
-      const updatedStreak = await calculateAndUpdateStreak(
-        userFromDB,
-        userFromDB.lastLoggedIn,
-      );
-      const userData = {
-        id: userFromDB.id,
-        name: userFromDB.name || "User",
-        email: authUser.email,
-        address: userFromDB.address || null,
-        credits: userFromDB.credits || 0,
-        xp: userFromDB.xp || 0,
-        streak: updatedStreak,
-        referralCode: userFromDB.referralCode || "",
-        level: userFromDB.level || "beginner",
-        referralCount: userFromDB.referralCount || 0,
-        username: userFromDB.username || "User",
-        referredBy: userFromDB.referredBy || null,
-        quizCompleted: userFromDB.quizCompleted,
-        isPremium: userFromDB.isPremium || false,
-        profilePictureURL: userFromDB.profilePictureURL || null,
-        quizLimit: userFromDB.quizLimit,
-      };
-
-      set({ user: userData });
-      syncEddyXpWidgetFromUser(userData);
-      useLeaderboardStore
-        .getState()
-        .syncCachedUser(userData, { includeAllTimeXp: true });
-
-      await get().fetchWalletBalance();
-    } catch (error) {
-      //console.error("Failed to fetch user data:", error);
-      throw error;
-    } finally {
-      set({ isLoading: false });
-    }
+    })().finally(() => {
+      inFlightUserLoad = null;
+    });
+    return inFlightUserLoad;
   },
 
   updateUserPoints: ({
