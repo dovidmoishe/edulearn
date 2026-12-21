@@ -692,29 +692,6 @@ export class AuthService {
     return { profilePictureURL: url };
   }
 
-  async incrementReferralCount(referralCode: string) {
-    try {
-      const result = await db
-        .select()
-        .from(user)
-        .where(eq(user.referralCode, referralCode));
-
-      if (!result[0]) return;
-
-      const currentReferralCount = result[0].referralCount || 0;
-
-      await db
-        .update(user)
-        .set({ referralCount: currentReferralCount + 1 })
-        .where(eq(user.referralCode, referralCode));
-
-      return result[0].name;
-    } catch (error) {
-      console.error('Failed to increment referral count');
-      throw error;
-    }
-  }
-
   async deductUserCredits(
     userId: string,
     amount: number = 0.5,

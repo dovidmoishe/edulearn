@@ -205,15 +205,6 @@ export class AuthController {
     return await this.authService.uploadUserProfilePicture(email, buffer);
   }
 
-  @Post('referral')
-  @UseGuards(FlexibleAuthGuard)
-  async incrementReferral(@Query('code') code: string) {
-    if (!code) throw new BadRequestException('Referral code is required');
-    const name = await this.authService.incrementReferralCount(code);
-    if (!name) throw new NotFoundException('Referral code not found');
-    return { referrer: name };
-  }
-
   @Get('leaderboard')
   @UseGuards(FlexibleAuthGuard)
   async getLeaderboard(@Request() req: AuthedRequest) {
