@@ -147,18 +147,6 @@ export class AuthController {
     return await this.authService.uploadUserProfilePicture(email, buffer);
   }
 
-  @Put('address')
-  @UseGuards(FlexibleAuthGuard)
-  async updateUserAddress(
-    @Query('email') email: string,
-    @Query('address') address: string,
-  ) {
-    if (!email || !address) {
-      throw new BadRequestException('Missing email or address');
-    }
-    return await this.authService.updateUserAddress(email, address);
-  }
-
   @Post('referral')
   @UseGuards(FlexibleAuthGuard)
   async incrementReferral(@Query('code') code: string) {

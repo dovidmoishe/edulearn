@@ -692,18 +692,6 @@ export class AuthService {
     return { profilePictureURL: url };
   }
 
-  async updateUserAddress(email: string, address: string) {
-    try {
-      return await db
-        .update(user)
-        .set({ address })
-        .where(eq(user.email, email));
-    } catch (error) {
-      console.error('Failed to update user address');
-      throw error;
-    }
-  }
-
   async incrementReferralCount(referralCode: string) {
     try {
       const result = await db
