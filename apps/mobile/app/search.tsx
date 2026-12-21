@@ -2,7 +2,6 @@ import BackButton from "@/components/common/backButton";
 import useUserStore from "@/core/userState";
 import { User } from "@/interface/User";
 import { UserService } from "@/services/auth.service";
-import { debounce } from "@/utils/utils";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -144,34 +143,39 @@ const Search = (props: Props) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const userService = new UserService();
   const theme = useUserStore((state) => state.theme);
-  const debouncedSearch = React.useCallback(
-    debounce(async (query: string) => {
-      if (query.trim().length === 0) {
-        setUsers([]);
-        return;
-      }
-
-      setLoading(true);
-      setError(null);
-
-      try {
-        const results = await userService.searchUsers(query);
-        setUsers(results);
-      } catch (err) {
-        setError("Failed to search users. Please try again.");
-        setUsers([]);
-      } finally {
-        setLoading(false);
-      }
-    }, 500),
-    [],
-  );
 
   useEffect(() => {
-    debouncedSearch(searchQuery);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const query = searchQuery.trim();
+    if (!query) {
+      setUsers([]);
+      setLoading(false);
+      setError(null);
+      return;
+    }
+
+    // Ignore responses for queries the user has already typed past.
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const results = await new UserService().searchUsers(query);
+        if (!cancelled) setUsers(results);
+      } catch {
+        if (!cancelled) {
+          setError("Failed to search users. Please try again.");
+          setUsers([]);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }, 500);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [searchQuery]);
 
   const handleSearchInputChange = (text: string) => {
