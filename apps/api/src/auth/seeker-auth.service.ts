@@ -90,16 +90,20 @@ export class SeekerAuthService {
     const { address, message } = await this.verifySignedMessage(request);
 
     const existing = await this.authService.getSeekerUser(address);
-    const email = this.emailFor(address);
+
+    // An existing account keeps the email it was created with. A new one
+    // gets a random placeholder that nobody can predict, so no one can
+    // register it in Supabase ahead of the wallet's owner.
+    const email = existing?.email ?? this.newPlaceholderEmail();
 
     if (!existing) {
       const { error } = await supabaseAdmin.auth.admin.createUser({
         email,
         email_confirm: true,
-        app_metadata: { provider: 'seeker' },
-        user_metadata: { wallet_address: address },
+        app_metadata: { provider: 'seeker', wallet_address: address },
       });
-      if (error && error.code !== 'email_exists') {
+      if (error) {
+        // Never adopt an auth user this server did not just create.
         this.logger.error(
           `Could not create the Seeker auth user: ${error.message}`,
         );
@@ -107,7 +111,7 @@ export class SeekerAuthService {
       }
     }
 
-    const session = await this.createSession(email);
+    const session = await this.createSession(email, address, existing?.id);
     let isNewUser = false;
     let needsUsername = existing
       ? existing.hasCompletedProfile === false
@@ -208,7 +212,11 @@ export class SeekerAuthService {
     return { address: request.address, message };
   }
 
-  private async createSession(email: string) {
+  private async createSession(
+    email: string,
+    address: string,
+    existingUserId?: string,
+  ) {
     const { data, error } = await supabaseAdmin.auth.admin.generateLink({
       type: 'magiclink',
       email,
@@ -217,6 +225,23 @@ export class SeekerAuthService {
     if (error || !tokenHash || !data.user) {
       this.logger.error(
         `Could not create a Seeker session link: ${error?.message ?? 'no token'}`,
+      );
+      throw new UnauthorizedException('Could not sign in with Seeker');
+    }
+
+    // Only issue a session for the auth user this server made for this
+    // wallet: app_metadata can only be set with the service role key.
+    const appMetadata = (data.user.app_metadata ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const ownsWallet = existingUserId
+      ? data.user.id === existingUserId
+      : appMetadata.provider === 'seeker' &&
+        appMetadata.wallet_address === address;
+    if (!ownsWallet) {
+      this.logger.error(
+        `Seeker auth user ${data.user.id} is not the one created for this wallet`,
       );
       throw new UnauthorizedException('Could not sign in with Seeker');
     }
@@ -253,11 +278,8 @@ export class SeekerAuthService {
     };
   }
 
-  private emailFor(address: string): string {
-    // Hex keeps the case-sensitive base58 address intact in a
-    // case-insensitive email, and 64 characters fits a local part.
-    const hex = Buffer.from(new PublicKey(address).toBytes()).toString('hex');
-    return `${hex}@${SEEKER_EMAIL_DOMAIN}`;
+  private newPlaceholderEmail(): string {
+    return `${randomBytes(16).toString('hex')}@${SEEKER_EMAIL_DOMAIN}`;
   }
 
   private nonceKey(nonce: string): string {

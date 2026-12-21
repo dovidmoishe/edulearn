@@ -1,4 +1,10 @@
-jest.mock('../../lib/supabase', () => ({ supabaseAdmin: {} }));
+const supabaseAuthAdmin = {
+  createUser: jest.fn(),
+  generateLink: jest.fn(),
+};
+jest.mock('../../lib/supabase', () => ({
+  supabaseAdmin: { auth: { admin: supabaseAuthAdmin } },
+}));
 jest.mock('./auth.service', () => ({
   AuthService: class AuthService {},
 }));
@@ -133,5 +139,94 @@ describe('SeekerAuthService', () => {
     );
 
     await expect(verify(request)).rejects.toThrow(UnauthorizedException);
+  });
+
+  describe('signIn', () => {
+    const authService = (
+      service as unknown as { authService: Record<string, jest.Mock> }
+    ).authService;
+
+    beforeEach(() => {
+      supabaseAuthAdmin.createUser.mockReset();
+      supabaseAuthAdmin.generateLink.mockReset();
+      authService.getSeekerUser = jest.fn().mockResolvedValue(null);
+      authService.createSeekerUser = jest.fn();
+    });
+
+    async function signedChallenge(signer: ReturnType<typeof wallet>) {
+      const { nonce } = await service.createChallenge();
+      return signed(signer, message('edulearn.fun', signer.address, nonce));
+    }
+
+    it('gives a new wallet an unpredictable placeholder email', async () => {
+      const signer = wallet();
+      supabaseAuthAdmin.createUser.mockResolvedValue({ error: null });
+      supabaseAuthAdmin.generateLink.mockResolvedValue({
+        data: { properties: {}, user: { id: 'x' } },
+        error: null,
+      });
+
+      await expect(
+        service.signIn(await signedChallenge(signer)),
+      ).rejects.toThrow(UnauthorizedException);
+      const calls = supabaseAuthAdmin.createUser.mock.calls as [
+        { email: string; app_metadata: unknown },
+      ][];
+      const { email, app_metadata } = calls[0][0];
+      const hex = Buffer.from(new PublicKey(signer.address).toBytes()).toString(
+        'hex',
+      );
+      expect(email).toMatch(/^[0-9a-f]{32}@seeker\.edulearn\.fun$/);
+      expect(email).not.toContain(hex);
+      expect(app_metadata).toEqual({
+        provider: 'seeker',
+        wallet_address: signer.address,
+      });
+    });
+
+    it('refuses to adopt an auth user that already exists', async () => {
+      supabaseAuthAdmin.createUser.mockResolvedValue({
+        error: { code: 'email_exists', message: 'exists' },
+      });
+
+      await expect(
+        service.signIn(await signedChallenge(wallet())),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(supabaseAuthAdmin.generateLink).not.toHaveBeenCalled();
+    });
+
+    it('refuses an auth user that was not created for this wallet', async () => {
+      supabaseAuthAdmin.createUser.mockResolvedValue({ error: null });
+      supabaseAuthAdmin.generateLink.mockResolvedValue({
+        data: {
+          properties: { hashed_token: 'hash' },
+          user: { id: 'attacker', app_metadata: { provider: 'email' } },
+        },
+        error: null,
+      });
+
+      await expect(
+        service.signIn(await signedChallenge(wallet())),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(authService.createSeekerUser).not.toHaveBeenCalled();
+    });
+
+    it("refuses a link for someone other than the wallet's account", async () => {
+      authService.getSeekerUser = jest
+        .fn()
+        .mockResolvedValue({ id: 'account-1', email: 'a@seeker.edulearn.fun' });
+      supabaseAuthAdmin.generateLink.mockResolvedValue({
+        data: {
+          properties: { hashed_token: 'hash' },
+          user: { id: 'someone-else', app_metadata: {} },
+        },
+        error: null,
+      });
+
+      await expect(
+        service.signIn(await signedChallenge(wallet())),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(supabaseAuthAdmin.createUser).not.toHaveBeenCalled();
+    });
   });
 });
