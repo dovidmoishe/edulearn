@@ -13,6 +13,7 @@ import useUserStore from "@/core/userState";
 import { router } from "expo-router";
 import Purchases from "react-native-purchases";
 import { WalletService } from "@/services/wallet.service";
+import { waitForUser } from "@/utils/purchases";
 
 function getNextMidnight(): Date {
   const now = new Date();
@@ -83,7 +84,9 @@ export default function QuizRefreshModal({
         if (products.length === 0) {
           throw new Error("Quiz refresh product not found");
         }
+        const previousLimit = user.quizLimit ?? 0;
         await Purchases.purchaseStoreProduct(products[0]);
+        await waitForUser((fresh) => (fresh.quizLimit ?? 0) > previousLimit);
       } else {
         const result = await walletService.purchaseQuizRefresh(user.id);
         if (setUser && result.newLimit) {

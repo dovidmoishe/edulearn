@@ -1,4 +1,5 @@
 import useUserStore from "@/core/userState";
+import type { User } from "@/interface/User";
 import Purchases from "react-native-purchases";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -6,9 +7,11 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /**
  * The API learns about App Store purchases through the RevenueCat webhook,
  * which can land a few seconds after the purchase completes. Poll the user
- * record until premium shows up, or give up and let the next launch catch it.
+ * record until the purchase shows up, or give up and let the next refresh
+ * catch it.
  */
-export async function waitForPremium(
+export async function waitForUser(
+  isUpdated: (user: User) => boolean,
   attempts = 6,
   delayMs = 1500,
 ): Promise<boolean> {
@@ -17,11 +20,13 @@ export async function waitForPremium(
       .getState()
       .refreshUserFromServer()
       .catch(() => null);
-    if (user?.isPremium) return true;
+    if (user && isUpdated(user)) return true;
     if (attempt < attempts - 1) await wait(delayMs);
   }
   return false;
 }
+
+export const waitForPremium = () => waitForUser((user) => user.isPremium);
 
 /**
  * Restores App Store purchases for the signed-in user. Returns whether an
