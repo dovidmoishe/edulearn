@@ -38,7 +38,6 @@ const useReferralStore = create<ReferralState>((set, get) => ({
     try {
       set({ isLoading: true, error: null });
       const payload = await referralService.getMyReferralOverview();
-      console.log("payload", payload);
       set({
         overview: payload,
         isLoading: false,
@@ -46,7 +45,6 @@ const useReferralStore = create<ReferralState>((set, get) => ({
         fetchedAt: Date.now(),
       });
     } catch (error) {
-      console.log("error", error);
       set({
         isLoading: false,
         error:
