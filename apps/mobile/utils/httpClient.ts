@@ -1,4 +1,3 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { supabase } from "./supabase";
 
@@ -23,26 +22,12 @@ httpClient.interceptors.request.use(
         return config;
       }
 
-      const isReviewer = await AsyncStorage.getItem("isReviewer");
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
 
-      if (isReviewer === "true") {
-        const reviewerApiKey = process.env.EXPO_PUBLIC_REVIEWER_API_KEY;
-        if (reviewerApiKey) {
-          config.headers["x-reviewer-key"] = reviewerApiKey;
-        } else {
-          console.error(
-            "❌ EXPO_PUBLIC_REVIEWER_API_KEY not found in environment",
-          );
-        }
-      } else {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-
-        if (session?.access_token) {
-          config.headers.Authorization = `Bearer ${session.access_token}`;
-        } else {
-        }
+      if (session?.access_token) {
+        config.headers.Authorization = `Bearer ${session.access_token}`;
       }
     } catch (error) {
       console.error("❌ Error in request interceptor:", error);

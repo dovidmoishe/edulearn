@@ -215,27 +215,11 @@ const Auth = () => {
       }
 
       if (formData.email === "playreview@edulearn.com") {
-        if (isSignUp) {
-          router.push({
-            pathname: "/auth/verifyOtp",
-            params: {
-              email: formData.email,
-              isSignUp: "1",
-              name: formData.name,
-              referralCode: formData.referralCode || "",
-              username: formData.username || "",
-              isReviewer: "1",
-            },
-          });
-        } else {
-          router.push({
-            pathname: "/auth/verifyOtp",
-            params: {
-              email: formData.email,
-              isReviewer: "1",
-            },
-          });
-        }
+        router.push({
+          pathname: "/auth/verifyOtp",
+          params: { email: formData.email, isReviewer: "1" },
+        });
+        setLoading(false);
         return;
       }
 
