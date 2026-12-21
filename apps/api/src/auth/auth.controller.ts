@@ -268,34 +268,6 @@ export class AuthController {
     }
   }
 
-  @Put('credits/:userId')
-  @UseGuards(FlexibleAuthGuard)
-  async updateCredits(
-    @Request() req,
-    @Param('userId') userId: string,
-    @Body() body: { credits: number },
-  ) {
-    if (!userId) throw new BadRequestException('User ID is required');
-    if (body.credits === undefined)
-      throw new BadRequestException('Credits amount is required');
-
-    if (body.credits > 3 || body.credits < -3) {
-      throw new BadRequestException('Credits amount must be between -3 and 3');
-    }
-
-    await verifyUserAuthorization(req.user, userId, 'updating credits');
-
-    try {
-      const updatedCredits = await this.authService.incrementCredits(
-        userId,
-        body.credits,
-      );
-      return { credits: updatedCredits };
-    } catch (error) {
-      throw new NotFoundException(error.message);
-    }
-  }
-
   @Get('search')
   @UseGuards(FlexibleAuthGuard)
   async searchUsers(
