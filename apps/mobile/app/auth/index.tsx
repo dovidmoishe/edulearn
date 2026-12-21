@@ -376,7 +376,7 @@ const Auth = () => {
                 : require("@/assets/images/LOGO-1.png")
             }
             style={styles.logo}
-            resizeMode="contain"
+            contentFit="contain"
           />
         </View>
 
@@ -442,7 +442,7 @@ const Auth = () => {
                   : require("@/assets/images/icons/mail.png")
               }
               style={styles.icon}
-              resizeMode="contain"
+              contentFit="contain"
             />
           </View>
 

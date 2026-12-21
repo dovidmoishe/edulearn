@@ -93,7 +93,7 @@ const OnBoarding = () => {
           <Image
             source={item.illustration}
             style={styles.illustration}
-            resizeMode="contain"
+            contentFit="contain"
           />
           <Text style={[styles.title, theme === "dark" && styles.titleDark]}>
             {item.title}
@@ -136,7 +136,7 @@ const OnBoarding = () => {
               : require("@/assets/images/LOGO-1.png")
           }
           style={styles.logo}
-          resizeMode="contain"
+          contentFit="contain"
         />
         {stepIndex < ONBOARDING_STEPS.length - 1 && (
           <TouchableOpacity
@@ -163,7 +163,7 @@ const OnBoarding = () => {
                   : require("@/assets/images/icons/CaretRight.png")
               }
               style={styles.skipIcon}
-              resizeMode="contain"
+              contentFit="contain"
             />
           </TouchableOpacity>
         )}

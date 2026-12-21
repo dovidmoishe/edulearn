@@ -272,7 +272,7 @@ const Profile = (props: Props) => {
                       : require("@/assets/images/memoji.png")
                   }
                   style={styles.profileAvatar}
-                  resizeMode="cover"
+                  contentFit="cover"
                 />
                 <Text
                   style={[styles.cardText, { flex: 1, color: colors.heroText }]}

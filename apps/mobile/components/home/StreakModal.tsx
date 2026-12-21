@@ -363,7 +363,7 @@ export function StreakModal({
           <Image
             source={require("@/assets/images/eddie/ellipse.png")}
             style={styles.ellipseOverlay}
-            resizeMode="cover"
+            contentFit="cover"
           />
 
           <View style={styles.imageContainer}>
@@ -372,7 +372,7 @@ export function StreakModal({
                 <Image
                   source={require("@/assets/images/eddie/streak.png")}
                   style={styles.modalImage}
-                  resizeMode="contain"
+                  contentFit="contain"
                 />
               </Animated.View>
             </Pressable>

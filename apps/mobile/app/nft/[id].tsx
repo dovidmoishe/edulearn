@@ -97,7 +97,7 @@ const NftPage = (_props: Props) => {
           <Image
             source={{ uri: reward?.imageUrl }}
             style={styles.image}
-            resizeMode="contain"
+            contentFit="contain"
           />
           <Text
             style={[

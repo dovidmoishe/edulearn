@@ -85,7 +85,7 @@ const SearchResult = ({
               borderWidth: 0.66,
               borderColor: theme === "dark" ? "#2E3033" : "#EDF3FC",
             }}
-            resizeMode="cover"
+            contentFit="cover"
           />
           <View style={{ flexDirection: "column", alignItems: "flex-start" }}>
             <Text
