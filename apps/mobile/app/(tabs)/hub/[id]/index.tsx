@@ -38,6 +38,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  type TextInputInstance,
 } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSharedValue } from "react-native-reanimated";
@@ -113,7 +114,7 @@ const Room = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [inputSelection, setInputSelection] = useState({ start: 0, end: 0 });
   const [footerHeight, setFooterHeight] = useState(0);
-  const textInputRef = useRef<TextInput>(null);
+  const textInputRef = useRef<TextInputInstance>(null);
   const legendListRef = useRef<LegendListRef | null>(null);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const typingOpacity = useRef(new Animated.Value(0)).current;
@@ -362,9 +363,7 @@ const Room = () => {
       setMessage(next);
       const pos = before.length + insert.length;
       requestAnimationFrame(() => {
-        textInputRef.current?.setNativeProps({
-          selection: { start: pos, end: pos },
-        });
+        textInputRef.current?.setSelection(pos, pos);
         setInputSelection({ start: pos, end: pos });
       });
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);

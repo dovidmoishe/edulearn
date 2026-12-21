@@ -1,5 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
-import { LayoutChangeEvent, StyleSheet, TextInput, View } from "react-native";
+import {
+  LayoutChangeEvent,
+  StyleSheet,
+  TextInput,
+  type TextInputInstance,
+  View,
+} from "react-native";
 import Animated, {
   FadeIn,
   FadeOut,
@@ -29,7 +35,7 @@ export default function OtpCodeInput({
   editable = true,
   autoFocus = true,
 }: OtpCodeInputProps) {
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const [rowWidth, setRowWidth] = useState(0);
   const slideX = useSharedValue(0);
   const cellWShared = useSharedValue(0);

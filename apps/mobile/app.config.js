@@ -91,6 +91,7 @@ export default {
       ],
       "expo-image",
       "expo-video",
+      "expo-status-bar",
       "expo-sharing",
       "expo-asset",
       "expo-build-properties",

@@ -17,6 +17,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  type ScrollViewInstance,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 const { width } = Dimensions.get("window");
@@ -159,7 +160,7 @@ const Subscription = () => {
   const [currentPlanIndex, setCurrentPlanIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const { user, theme } = useUserStore();
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
 
   const handleScroll = (event: any) => {
     const scrollPosition = event.nativeEvent.contentOffset.x;

@@ -19,6 +19,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  type ScrollViewInstance,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -28,7 +29,7 @@ const Auth = () => {
     referralCode?: string | string[];
   }>();
   const theme = useUserStore((state) => state.theme);
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
   const insets = useSafeAreaInsets();
   const topPadding = getScreenTopPadding(insets);
   const normalizedReferralCode = useMemo(() => {

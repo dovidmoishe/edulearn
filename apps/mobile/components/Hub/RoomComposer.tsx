@@ -10,6 +10,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  type TextInputInstance,
 } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import { styles } from "./room.styles";
@@ -21,7 +22,7 @@ type Props = {
   message: string;
   onChangeText: (text: string) => void;
   onSend: () => void;
-  textInputRef: React.RefObject<TextInput | null>;
+  textInputRef: React.RefObject<TextInputInstance | null>;
   onSelectionChange: (selection: { start: number; end: number }) => void;
   typingUsers: string[];
   typingOpacity: Animated.Value;
@@ -133,7 +134,7 @@ export function RoomComposer({
 
       <View
         onLayout={(e: LayoutChangeEvent) => {
-          composerHeight.value = e.nativeEvent.layout.height;
+          composerHeight.set(e.nativeEvent.layout.height);
         }}
         style={[
           styles.inputContainer,
