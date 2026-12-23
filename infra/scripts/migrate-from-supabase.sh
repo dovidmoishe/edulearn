@@ -2,7 +2,7 @@
 # Copy EduLearn's app data from the Supabase Postgres database into the VPS
 # Postgres, then compare row counts table by table.
 #
-#   SUPABASE_DB_URL='postgresql://...' deploy/scripts/migrate-from-supabase.sh [--force] [--yes]
+#   SUPABASE_DB_URL='postgresql://...' infra/scripts/migrate-from-supabase.sh [--force] [--yes]
 #
 # Without SUPABASE_DB_URL the script asks for it (input hidden). Use the
 # Supabase "Session pooler" connection string (port 5432): the direct
@@ -66,9 +66,9 @@ API (or put it in maintenance) before continuing.
 EOF
   confirm "Continue?" || die "aborted"
 
-  mkdir -p "$DEPLOY_DIR/backups"
+  mkdir -p "$INFRA_DIR/backups"
   ts="$(date -u +%Y%m%dT%H%M%SZ)"
-  out="$DEPLOY_DIR/backups/supabase-$ts.dump"
+  out="$INFRA_DIR/backups/supabase-$ts.dump"
 
   log "dumping from Supabase"
   # The URL travels as an env var so it never shows up in `ps` or `docker inspect` args.
@@ -83,7 +83,7 @@ EOF
   docker run --rm -i "$PG_IMAGE" pg_restore --list < "$out" \
     | grep ' POLICY ' | awk '{print "  " $5 "." $6 ": " $7}' || echo "  none"
 
-  "$DEPLOY_DIR/scripts/db-restore.sh" "$out" --skip-policies "${restore_args[@]}"
+  "$INFRA_DIR/scripts/db-restore.sh" "$out" --skip-policies "${restore_args[@]}"
 
   log "comparing row counts"
   local src dst

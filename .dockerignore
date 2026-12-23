@@ -5,7 +5,7 @@
 .repo-backups
 .deploy
 .turbo
-deploy
+infra
 
 **/node_modules
 **/.next

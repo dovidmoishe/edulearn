@@ -3,7 +3,7 @@
 # Prove that the edulearn user is isolated from the other tenant on this host.
 # Run as the edulearn user; exits non-zero on the first failed check.
 #
-#   deploy/scripts/isolation-check.sh
+#   infra/scripts/isolation-check.sh
 #
 # Check from outside the server as well that no edulearn port is public:
 #   nmap -Pn -p 1-65535 <server ip>    (expect only 22, 80 and 443)

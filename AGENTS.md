@@ -36,15 +36,15 @@ Use the root lockfile during installation.
 Next.js apps emit standalone server artifacts when `NEXT_STANDALONE=1` is set
 at build time. Normal local builds use standard Next.js output.
 Run EAS commands from `apps/mobile/`.
-Web, admin, and API run on a single VPS with Docker Compose; see `deploy/README.md`.
-Each app's `Dockerfile` builds from the repository root. Keep stack files in `deploy/`.
+Web, admin, and API run on a single VPS with Docker Compose; see `infra/README.md`.
+Each app's `Dockerfile` builds from the repository root. Keep stack files in `infra/`.
 Do not deploy, publish, push, or change existing production projects without authorization.
 
 ## CI
 
 `.github/workflows/ci.yml` runs on every pull request and push to `main`: lint,
 typecheck, unit tests, and build for each project; the Docker image builds;
-checks on `deploy/` and the workflow files; and the commit message format.
+checks on `infra/` and the workflow files; and the commit message format.
 The `ci-ok` check passes only when all of these pass. Keep it green.
 
 Lint errors that predate CI are recorded in each app's `eslint-suppressions.json`

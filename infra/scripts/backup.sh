@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Dump the stack's database to ~/backups and keep BACKUP_KEEP_DAYS (14) days.
-# Run daily by the edulearn-backup.timer user unit (deploy/systemd/); also
+# Run daily by the edulearn-backup.timer user unit (infra/systemd/); also
 # safe to run by hand. Dumps hold every user's data: they are mode 0600 in a
 # 0700 directory owned by edulearn.
 set -Eeuo pipefail

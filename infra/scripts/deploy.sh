@@ -2,14 +2,14 @@
 # Build and start the EduLearn stack. Run as the edulearn user on the VPS; it
 # uses only that user's rootless Docker daemon.
 #
-#   deploy/scripts/deploy.sh             deploy the latest origin/main
-#   deploy/scripts/deploy.sh <ref>       deploy a branch, tag or commit
-#   deploy/scripts/deploy.sh --no-pull   deploy the current checkout as-is
+#   infra/scripts/deploy.sh             deploy the latest origin/main
+#   infra/scripts/deploy.sh <ref>       deploy a branch, tag or commit
+#   infra/scripts/deploy.sh --no-pull   deploy the current checkout as-is
 #
 # Builds wait while the host is busy (for example the other tenant's CI), and
 # everything edulearn runs is capped by its systemd slice anyway.
 # BUILD_MAX_LOAD (default 2.5) and BUILD_WAIT_SECONDS (default 1800) tune it.
-# Database migrations are never run here; see deploy/scripts/api-task.sh.
+# Database migrations are never run here; see infra/scripts/api-task.sh.
 set -Eeuo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -41,8 +41,8 @@ main() {
   log "deploying $commit"
 
   # Secret file contents do not invalidate the build cache, so pass a hash.
-  WEB_ENV_HASH="$(sha256sum "$DEPLOY_DIR/env/web.env" | cut -d' ' -f1)"
-  ADMIN_ENV_HASH="$(sha256sum "$DEPLOY_DIR/env/admin.env" | cut -d' ' -f1)"
+  WEB_ENV_HASH="$(sha256sum "$INFRA_DIR/env/web.env" | cut -d' ' -f1)"
+  ADMIN_ENV_HASH="$(sha256sum "$INFRA_DIR/env/admin.env" | cut -d' ' -f1)"
   export WEB_ENV_HASH ADMIN_ENV_HASH
 
   # One at a time: a Next.js build can use several GB of memory.

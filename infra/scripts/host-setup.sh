@@ -2,13 +2,13 @@
 # One-time, idempotent setup of the edulearn tenant on a host that another
 # project (Oren) already runs on. Run as root from a checkout of this repo:
 #
-#   sudo bash deploy/scripts/host-setup.sh
+#   sudo bash infra/scripts/host-setup.sh
 #
 # It creates an unprivileged `edulearn` user (no docker, sudo or other
 # groups) with its own rootless Docker daemon, caps the user's memory, CPU and
-# tasks, restricts its outbound connections (deploy/host/edulearn-egress.sh),
+# tasks, restricts its outbound connections (infra/host/edulearn-egress.sh),
 # and lets only the shared Caddy container's network reach edulearn's ports.
-# It does not touch the shared Caddy configuration; see deploy/README.md.
+# It does not touch the shared Caddy configuration; see infra/README.md.
 #
 # Settings (environment):
 #   EDULEARN_USER    default edulearn
@@ -56,7 +56,7 @@ bridge="br-$(docker network inspect "$proxy_network" -f '{{.Id}}' | cut -c1-12)"
 grep -q "inet $gateway/" <<<"$(ip -4 addr show dev "$bridge")" || { echo "$bridge does not hold $gateway" >&2; exit 1; }
 install -d -m 0755 /etc/edulearn
 cat > /etc/edulearn/network.env <<EOF
-# Written by deploy/scripts/host-setup.sh. edulearn publishes its ports only
+# Written by infra/scripts/host-setup.sh. edulearn publishes its ports only
 # on this address, which only the $proxy_network containers can reach.
 BIND_ADDR=$gateway
 PROXY_SUBNET=$subnet

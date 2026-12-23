@@ -1,5 +1,5 @@
 # edulearn.fun: a separate tenant served by this Caddy. Source of truth:
-# deploy/caddy/edulearn.caddy in the edulearn repository.
+# infra/caddy/edulearn.caddy in the edulearn repository.
 # Upstreams are ports the edulearn user's rootless Docker publishes only on
 # the oren_oren gateway (172.18.0.1); ufw lets only that network reach them.
 # Self-contained: it uses no snippet from the surrounding Caddyfile.

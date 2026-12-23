@@ -6,7 +6,7 @@ in it may reach Oren's containers, files or Docker daemon.
 
 ```text
  internet ─► :80/:443  Oren's Caddy (oren-caddy-1, root Docker, network oren_oren)
-                        │  site block from deploy/caddy/edulearn.caddy
+                        │  site block from infra/caddy/edulearn.caddy
                         ▼  172.18.0.1:38000-38002 (oren_oren gateway; ufw: that network only)
  ┌──────────── user `edulearn`, rootless Docker, user-1007.slice (5 GB, 1.5 CPU) ──────────┐
  │  web :3000 ◄─38000    api :3001 ◄─38001    admin :3002 ◄─38002 (off by default)        │
@@ -38,21 +38,21 @@ other bridges, so they cannot reach edulearn.
 
 | Path | Purpose |
 | --- | --- |
-| `deploy/compose.yaml` | The stack (rootless daemon only) |
-| `deploy/caddy/edulearn.caddy` | The site block added to Oren's Caddyfile |
-| `deploy/host/` | Root-owned host pieces: egress rules, slice limits, cgroup delegation |
-| `deploy/systemd/` | edulearn's user units (daily backup timer) |
-| `deploy/scripts/host-setup.sh` | One-time host setup, as root |
-| `deploy/scripts/caddy-site.sh` | Adds or removes the block in Oren's Caddyfile safely, as root |
-| `deploy/scripts/init-secrets.sh` | Creates the env files and generates local secrets |
-| `deploy/scripts/deploy.sh` | Build and (re)start; `rollback.sh` goes back one release |
-| `deploy/scripts/backup.sh` | Database dump with rotation (run by the timer) |
-| `deploy/scripts/isolation-check.sh` | Proves the isolation above |
-| `deploy/scripts/ci-deploy.sh` | Forced command for the GitHub Actions deploy key |
-| `deploy/scripts/migrate-from-supabase.sh`, `db-restore.sh`, `api-task.sh` | Data copy, restore, one-off API scripts |
+| `infra/compose.yaml` | The stack (rootless daemon only) |
+| `infra/caddy/edulearn.caddy` | The site block added to Oren's Caddyfile |
+| `infra/host/` | Root-owned host pieces: egress rules, slice limits, cgroup delegation |
+| `infra/systemd/` | edulearn's user units (daily backup timer) |
+| `infra/scripts/host-setup.sh` | One-time host setup, as root |
+| `infra/scripts/caddy-site.sh` | Adds or removes the block in Oren's Caddyfile safely, as root |
+| `infra/scripts/init-secrets.sh` | Creates the env files and generates local secrets |
+| `infra/scripts/deploy.sh` | Build and (re)start; `rollback.sh` goes back one release |
+| `infra/scripts/backup.sh` | Database dump with rotation (run by the timer) |
+| `infra/scripts/isolation-check.sh` | Proves the isolation above |
+| `infra/scripts/ci-deploy.sh` | Forced command for the GitHub Actions deploy key |
+| `infra/scripts/migrate-from-supabase.sh`, `db-restore.sh`, `api-task.sh` | Data copy, restore, one-off API scripts |
 
 On the server, everything lives in `/home/edulearn` (`0700`): the checkout in
-`~/edulearn`, secrets in `~/edulearn/deploy/.env` and `deploy/env/*.env`
+`~/edulearn`, secrets in `~/edulearn/infra/.env` and `infra/env/*.env`
 (`0600`, never committed), backups in `~/backups`, and Docker data in
 `~/.local/share/docker`.
 
@@ -63,7 +63,7 @@ the edulearn user can change.
 
 ```sh
 git clone -b main https://github.com/dovidmoishe/edulearn.git /root/edulearn-setup
-bash /root/edulearn-setup/deploy/scripts/host-setup.sh
+bash /root/edulearn-setup/infra/scripts/host-setup.sh
 ```
 
 It is idempotent. Rerun it if the `oren_oren` network is ever recreated: the
@@ -76,7 +76,7 @@ scripts set `XDG_RUNTIME_DIR` and `DOCKER_HOST` themselves).
 
 ```sh
 git clone -b main https://github.com/dovidmoishe/edulearn.git ~/edulearn
-~/edulearn/deploy/scripts/init-secrets.sh
+~/edulearn/infra/scripts/init-secrets.sh
 ```
 
 `init-secrets.sh` generates `POSTGRES_PASSWORD` and the admin
@@ -95,10 +95,10 @@ chat or commit them. Rules:
 ## 3. Deploy
 
 ```sh
-~/edulearn/deploy/scripts/deploy.sh            # latest origin/main
-~/edulearn/deploy/scripts/deploy.sh <ref>      # a branch, tag or commit
-~/edulearn/deploy/scripts/install-user-units.sh  # once: daily backups
-~/edulearn/deploy/scripts/isolation-check.sh
+~/edulearn/infra/scripts/deploy.sh            # latest origin/main
+~/edulearn/infra/scripts/deploy.sh <ref>      # a branch, tag or commit
+~/edulearn/infra/scripts/install-user-units.sh  # once: daily backups
+~/edulearn/infra/scripts/isolation-check.sh
 ```
 
 `deploy.sh` checks out the commit, builds api, web and admin one at a time,
@@ -106,7 +106,7 @@ then starts them and waits for health checks. Before each build it waits until
 the host's 1-minute load is below `BUILD_MAX_LOAD` (2.5), so it stays out of
 the way of Oren's CI. The slice caps it either way. It never runs migrations.
 
-**Rollback:** `~/edulearn/deploy/scripts/rollback.sh` restarts the images that
+**Rollback:** `~/edulearn/infra/scripts/rollback.sh` restarts the images that
 were live before the last deploy. Database changes are not rolled back:
 restore a dump for that.
 
@@ -118,15 +118,15 @@ SHA. Never give the workflow a root or `deploy` key.
 
 ## 4. The Caddy block in Oren's proxy (root)
 
-`deploy/caddy/edulearn.caddy` serves `edulearn.fun` (with `www` redirected),
+`infra/caddy/edulearn.caddy` serves `edulearn.fun` (with `www` redirected),
 `api.edulearn.fun` and `mobile.edulearn.fun`. Admin is not served from here.
 Add it, from root's checkout:
 
 ```sh
 cd /root/edulearn-setup && git pull
-deploy/scripts/caddy-site.sh check    # validate in a throwaway container only
-deploy/scripts/caddy-site.sh apply    # back up, write, validate, reload
-deploy/scripts/caddy-site.sh remove   # take it out again
+infra/scripts/caddy-site.sh check    # validate in a throwaway container only
+infra/scripts/caddy-site.sh apply    # back up, write, validate, reload
+infra/scripts/caddy-site.sh remove   # take it out again
 ```
 
 `apply` backs up `/opt/oren/Caddyfile` to `/opt/oren/backups/`. It records
@@ -147,7 +147,7 @@ data in Supabase Postgres. Moving it:
 1. Deploy here with the production secrets. Nobody reaches it yet.
 2. Lower the DNS TTLs (Vercel DNS) a day ahead.
 3. Stop writes on the old API, then run
-   `deploy/scripts/migrate-from-supabase.sh`. It dumps `public` and `drizzle`
+   `infra/scripts/migrate-from-supabase.sh`. It dumps `public` and `drizzle`
    from the Session pooler URL, restores them in one transaction and compares
    row counts.
 4. Point the A records for `edulearn.fun`, `www`, `api` and `mobile` at the
@@ -155,7 +155,7 @@ data in Supabase Postgres. Moving it:
    resolves here.
 5. Check sign-in on web and mobile, and watch `docker compose logs -f api`.
 
-## Everyday operations (as edulearn, in `~/edulearn/deploy`)
+## Everyday operations (as edulearn, in `~/edulearn/infra`)
 
 | Task | Command |
 | --- | --- |

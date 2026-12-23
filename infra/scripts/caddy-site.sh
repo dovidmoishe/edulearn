@@ -2,11 +2,11 @@
 # Add, replace or remove edulearn's site block in the shared proxy's
 # Caddyfile. Run as root on the VPS:
 #
-#   deploy/scripts/caddy-site.sh check     validate the Caddyfile with the block, change nothing
-#   deploy/scripts/caddy-site.sh apply     add or update the block, then reload Caddy
-#   deploy/scripts/caddy-site.sh remove    take the block out, then reload Caddy
+#   infra/scripts/caddy-site.sh check     validate the Caddyfile with the block, change nothing
+#   infra/scripts/caddy-site.sh apply     add or update the block, then reload Caddy
+#   infra/scripts/caddy-site.sh remove    take the block out, then reload Caddy
 #
-# The block (deploy/caddy/edulearn.caddy) sits between BEGIN/END markers so
+# The block (infra/caddy/edulearn.caddy) sits between BEGIN/END markers so
 # it can be replaced in place. Before any change the Caddyfile is backed up,
 # and the other tenant's sites must answer the same way before and after. If
 # validation, the reload or a health check fails, the backup is restored.
@@ -22,8 +22,10 @@ caddyfile="${CADDYFILE:-/opt/oren/Caddyfile}"
 container="${CADDY_CONTAINER:-oren-caddy-1}"
 backup_dir="${BACKUP_DIR:-/opt/oren/backups}"
 read -r -a health_urls <<<"${HEALTH_URLS:-https://oren.finance/ https://api.oren.finance/api/health https://admin.oren.finance/ https://docs.oren.finance/ https://www.oren.finance/}"
-begin='# BEGIN edulearn (deploy/caddy/edulearn.caddy in the edulearn repo)'
+begin='# BEGIN edulearn (infra/caddy/edulearn.caddy in the edulearn repo)'
 end='# END edulearn'
+# Any BEGIN line counts, so blocks written under an older marker text are
+# replaced too.
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
@@ -39,7 +41,7 @@ health() {
 
 # Prints the Caddyfile without our block, plus the block if $1 is "with".
 render() {
-  awk -v b="$begin" -v e="$end" '$0 == b { skip = 1; next } $0 == e { skip = 0; next } !skip' "$caddyfile" \
+  awk -v e="$end" 'index($0, "# BEGIN edulearn") == 1 { skip = 1; next } $0 == e { skip = 0; next } !skip' "$caddyfile" \
     | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}'
   if [[ "$1" == with ]]; then
     printf '\n%s\n' "$begin"
