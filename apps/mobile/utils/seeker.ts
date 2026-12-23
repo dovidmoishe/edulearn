@@ -1,5 +1,5 @@
 import { supabase } from "@/utils/supabase";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 
 type SeekerModule = typeof import("@solana-mobile/seeker-connect-react-native");
 
@@ -78,15 +78,39 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+/**
+ * Resolves once EduLearn is on screen. The wallet answers while it is still
+ * in front, and Android blocks network access for apps in the background, so
+ * a request sent before EduLearn returns fails with "Unable to resolve host".
+ */
+function whenActive(): Promise<void> {
+  if (AppState.currentState === "active") return Promise.resolve();
+  return new Promise((resolve) => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      subscription.remove();
+      resolve();
+    });
+  });
+}
+
+// Android can keep the block for a moment after EduLearn returns.
+const NETWORK_RETRY_DELAY_MS = 1000;
+
 async function postJson<T>(path: string, body: unknown): Promise<T> {
-  const response = await fetch(
-    `${process.env.EXPO_PUBLIC_API_BASE_URL}${path}`,
-    {
+  const send = async () => {
+    await whenActive();
+    return fetch(`${process.env.EXPO_PUBLIC_API_BASE_URL}${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-    },
-  );
+    });
+  };
+  // fetch rejects when no response came back; retry once.
+  const response = await send().catch(async () => {
+    await new Promise((resolve) => setTimeout(resolve, NETWORK_RETRY_DELAY_MS));
+    return send();
+  });
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     throw new Error(
