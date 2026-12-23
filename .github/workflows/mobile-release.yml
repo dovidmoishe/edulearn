@@ -74,7 +74,7 @@ jobs:
       - name: Build on EAS
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx --yes eas-cli@28.5.0 build --platform android --profile dapp-store --non-interactive --json > "$RUNNER_TEMP/builds.json"
+        run: npx --yes eas-cli@28.0.0 build --platform android --profile dapp-store --non-interactive --json > "$RUNNER_TEMP/builds.json"
       - name: Download the APK
         run: |
           url="$(jq -r '.[0].artifacts.buildUrl // empty' "$RUNNER_TEMP/builds.json")"
