@@ -9,9 +9,7 @@ dist/
 web-build/
 expo-env.d.ts
 
-# Native (EAS generates these from app.config.js)
-/android
-/ios
+# Native
 .kotlin/
 *.orig.*
 *.jks
