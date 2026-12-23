@@ -8,7 +8,7 @@ name: deploy
 # infra/scripts/ci-deploy.sh, which accepts nothing but a commit SHA. In
 # ~edulearn/.ssh/authorized_keys:
 #   restrict,command="/home/edulearn/edulearn/infra/scripts/ci-deploy.sh" ssh-ed25519 AAAA... github-actions
-# Never give this workflow a key for root, `deploy` or any other user.
+# Never give this workflow a key for root or any other user.
 #
 # Repository (production environment) secrets:
 #   DEPLOY_HOST         VPS hostname or IP

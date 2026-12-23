@@ -1,6 +1,5 @@
 # EduLearn production stack. It runs only in the edulearn user's rootless
-# Docker daemon, behind a reverse proxy it shares with another tenant (see
-# infra/README.md). Use ./scripts/deploy.sh rather than calling compose
+# Docker daemon, behind the host's reverse proxy (see infra/README.md). Use ./scripts/deploy.sh rather than calling compose
 # directly: it loads /etc/edulearn/network.env and refuses the root daemon.
 name: edulearn
 

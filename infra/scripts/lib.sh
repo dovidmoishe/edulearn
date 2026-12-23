@@ -21,8 +21,7 @@ dc() {
 }
 
 # The stack runs only in the edulearn user's rootless Docker daemon. Never as
-# root and never through the host's root daemon, which belongs to another
-# tenant.
+# root and never through the host's root daemon, which edulearn must not use.
 (( EUID != 0 )) || die "run as the edulearn user, not root"
 export XDG_RUNTIME_DIR="/run/user/$EUID"
 export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/docker.sock"

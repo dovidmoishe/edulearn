@@ -6,7 +6,7 @@
 #   infra/scripts/deploy.sh <ref>       deploy a branch, tag or commit
 #   infra/scripts/deploy.sh --no-pull   deploy the current checkout as-is
 #
-# Builds wait while the host is busy (for example the other tenant's CI), and
+# Builds wait while the host is busy with other work, and
 # everything edulearn runs is capped by its systemd slice anyway.
 # BUILD_MAX_LOAD (default 2.5) and BUILD_WAIT_SECONDS (default 1800) tune it.
 # Database migrations are never run here; see infra/scripts/api-task.sh.
@@ -73,8 +73,8 @@ main() {
 }
 
 # Builds are the heaviest thing edulearn does. Start one only when the 1-minute
-# load average is below BUILD_MAX_LOAD, so they do not pile onto the other
-# tenant's CI builds.
+# load average is below BUILD_MAX_LOAD, so they do not pile onto other work
+# on the host.
 wait_for_quiet_host() {
   local max="${BUILD_MAX_LOAD:-2.5}" deadline=$((SECONDS + ${BUILD_WAIT_SECONDS:-1800})) load
   while :; do
