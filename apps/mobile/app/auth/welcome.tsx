@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Confetti } from "react-native-fast-confetti";
 import { Presets } from "react-native-pulsar";
+import { enterApp } from "@/utils/navigation";
 
 type Props = Record<string, never>;
 
@@ -19,7 +20,7 @@ const Welcome = (_props: Props) => {
 
   const handleStartChatting = async () => {
     if (user?.isPremium) {
-      router.push("/(tabs)");
+      enterApp();
     } else {
       const lastTrialPrompt = await AsyncStorage.getItem("lastTrialPrompt");
       const now = Date.now();
@@ -33,7 +34,7 @@ const Welcome = (_props: Props) => {
           params: { source: "welcome" },
         });
       } else {
-        router.push("/(tabs)");
+        enterApp();
       }
     }
   };
@@ -125,7 +126,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#F9FBFC",
   },
   confettiLayer: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   spacer: {
     flex: 1,

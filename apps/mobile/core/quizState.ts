@@ -27,7 +27,6 @@ interface QuizState {
   error: string | null;
 
   generateQuiz: (chatId: string, userId: string) => Promise<void>;
-  fetchQuiz: (chatId: string, userId: string) => Promise<void>;
   submitQuizAnswers: (
     userId: string,
     chatId: string,
@@ -57,44 +56,18 @@ const useQuizStore = create<QuizState>((set, get) => ({
 
   generateQuiz: async (chatId: string, userId: string) => {
     try {
-      set({ loading: true, error: null });
-      const response = await aiService.generateQuiz({ chatId, userId });
-
-      if (Array.isArray(response) && response.length > 0) {
-        set({
-          questions: response,
-          selectedAnswers: new Array(response.length).fill(null),
-          loading: false,
-        });
-      } else {
-        set({
-          loading: false,
-          error:
-            "No quiz questions could be generated from this conversation. Please ensure you had an educational discussion and try again.",
-        });
-      }
-    } catch (error: any) {
-      const msg = error?.message || "";
-      if (msg.includes("quiz limit") || msg.includes("No quiz attempts")) {
-        set({
-          loading: false,
-          error: "quiz_limit",
-        });
-      } else if (error.name === "QuizGenerationError" && error.message) {
-        set({ loading: false, error: error.message });
-      } else {
-        set({
-          loading: false,
-          error:
-            "Something went wrong while generating your quiz. Please try again later.",
-        });
-      }
-    }
-  },
-
-  fetchQuiz: async (chatId: string, userId: string) => {
-    try {
-      set({ loading: true, error: null });
+      // Start every quiz from a clean slate so a previous chat's results never
+      // carry over when the user left the last quiz with a back gesture.
+      set({
+        questions: [],
+        currentQuestionIndex: 0,
+        selectedAnswers: [],
+        userAnswers: [],
+        score: 0,
+        quizCompleted: false,
+        loading: true,
+        error: null,
+      });
       const response = await aiService.generateQuiz({ chatId, userId });
 
       if (Array.isArray(response) && response.length > 0) {

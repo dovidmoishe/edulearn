@@ -53,7 +53,9 @@ export class RewardsController {
     }
   }
 
+  // Mints from the admin wallet; only the admin app may call it.
   @Post('claim/admin')
+  @UseGuards(AdminApiKeyGuard)
   async claimRewardAdmin(
     @Request() req,
     @Body() data: { userId: string; rewardId: string },
@@ -149,6 +151,7 @@ export class RewardsController {
   }
 
   @Post('award')
+  @UseGuards(AdminApiKeyGuard)
   async awardRewardToUser(@Body() data: { userId: string; rewardId: string }) {
     if (!data.userId || !data.rewardId) {
       throw new BadRequestException('User ID and reward ID are required');
@@ -229,13 +232,18 @@ export class RewardsController {
   }
 
   @Get('recipients/:rewardId')
-  async getUsersWithReward(@Param('rewardId') rewardId: string) {
+  async getUsersWithReward(
+    @Request() req: { user?: { role?: string } },
+    @Param('rewardId') rewardId: string,
+  ) {
     if (!rewardId) {
       throw new BadRequestException('Reward ID is required');
     }
 
     try {
-      return await this.rewardsService.getUsersWithReward(rewardId);
+      return await this.rewardsService.getUsersWithReward(rewardId, {
+        includeEmail: req.user?.role === 'marketplace',
+      });
     } catch (error) {
       console.error('Error fetching reward recipients:', error.message);
       const errorMessage =

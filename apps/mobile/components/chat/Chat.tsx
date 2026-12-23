@@ -33,6 +33,7 @@ import React, {
 import {
   Alert,
   Keyboard,
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -106,6 +107,15 @@ type Props = {
   title: string;
   initialMessages?: Message[];
   chatId: string;
+};
+
+// The app takes credits off optimistically when a message is sent; the server
+// only charges once the model starts answering. Reload the real balance after
+// each reply so failed sends don't leave the balance short.
+const syncCreditsFromServer = async () => {
+  try {
+    await useUserStore.getState().refreshUserFromServer();
+  } catch {}
 };
 
 const Chat = ({ title, initialMessages = [], chatId }: Props) => {
@@ -216,20 +226,6 @@ const Chat = ({ title, initialMessages = [], chatId }: Props) => {
     },
     [],
   );
-
-  useEffect(() => {
-    (async () => {
-      const status = await AudioModule.requestRecordingPermissionsAsync();
-      if (!status.granted) {
-        Alert.alert("Permission to access microphone was denied");
-      }
-
-      setAudioModeAsync({
-        playsInSilentMode: true,
-        allowsRecording: true,
-      });
-    })();
-  }, []);
 
   useEffect(
     () => () => {
@@ -571,6 +567,7 @@ const Chat = ({ title, initialMessages = [], chatId }: Props) => {
               syncMessagesToStore(chatId, messagesRef.current);
               refreshChatList();
             });
+            void syncCreditsFromServer();
           },
           (error: Error) => {
             setInputText(textToSend);
@@ -592,6 +589,7 @@ const Chat = ({ title, initialMessages = [], chatId }: Props) => {
               "Error",
               error.message || "Failed to generate response. Please try again.",
             );
+            void syncCreditsFromServer();
           },
         );
 
@@ -616,6 +614,7 @@ const Chat = ({ title, initialMessages = [], chatId }: Props) => {
           "Error",
           error.message || "Failed to start streaming. Please try again.",
         );
+        void syncCreditsFromServer();
         requestAnimationFrame(() => {
           scrollMessageToEnd({ animated: true, closeKeyboard: true });
         });
@@ -797,6 +796,24 @@ const Chat = ({ title, initialMessages = [], chatId }: Props) => {
 
   const startRecording = useCallback(async () => {
     try {
+      // Ask for the microphone only when the user taps it, not on every visit.
+      const permission = await AudioModule.requestRecordingPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert(
+          "Microphone access needed",
+          "Allow microphone access in Settings to ask questions with your voice.",
+          [
+            { text: "Not now", style: "cancel" },
+            { text: "Open Settings", onPress: () => Linking.openSettings() },
+          ],
+        );
+        return;
+      }
+      await setAudioModeAsync({
+        playsInSilentMode: true,
+        allowsRecording: true,
+      });
+
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
       micButtonScale.value = withSequence(

@@ -131,7 +131,15 @@ export class RoadmapController {
   }
 
   @Post(':roadmapId/delete')
-  async deleteRoadmap(@Param('roadmapId') roadmapId: string) {
+  async deleteRoadmap(
+    @Request() req: { user: Record<string, unknown> },
+    @Param('roadmapId') roadmapId: string,
+  ) {
+    const roadmap = await this.roadmapService.getRoadmapById(roadmapId);
+    if (!roadmap) {
+      throw new NotFoundException('Roadmap not found');
+    }
+    await verifyUserAuthorization(req.user, roadmap.userId, 'deleting roadmap');
     return await this.roadmapService.deleteRoadmap(roadmapId);
   }
 
@@ -155,6 +163,7 @@ export class RoadmapController {
     await verifyUserAuthorization(req.user, userId, 'editing roadmap step');
     return await this.roadmapService.editRoadmapStep(
       stepId,
+      userId,
       prompt,
       title,
       description,

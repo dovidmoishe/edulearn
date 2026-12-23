@@ -1,186 +1,175 @@
-# Deploying EduLearn to a VPS
+# Deploying EduLearn to the shared VPS
 
-Everything except the mobile app runs on one VPS with Docker Compose. A
-single command builds and starts the whole stack.
+Web, admin and API run on one VPS that **also hosts another project (Oren)**,
+which handles real money. EduLearn is a separate, unprivileged tenant. Nothing
+in it may reach Oren's containers, files or Docker daemon.
 
 ```text
-                 ┌──────────── VPS (docker compose) ─────────────┐
- edulearn.fun ───┤ caddy :80/:443 ──► web    (Next.js, :3000)     │
- admin.…      ───┤   automatic TLS ──► admin  (Next.js, :3002)     │
- api.… mobile.… ─┤                 ──► api    (NestJS,  :3001) ─┐  │
-                 │   postgres 17 ◄─── db-backup (nightly dumps)  │  │
-                 │   redis 7 (BullMQ, cache) ◄───────────────────┘  │
-                 └────────────────────────────────────────────────┘
+ internet ─► :80/:443  Oren's Caddy (oren-caddy-1, root Docker, network oren_oren)
+                        │  site block from deploy/caddy/edulearn.caddy
+                        ▼  172.18.0.1:38000-38002 (oren_oren gateway; ufw: that network only)
+ ┌──────────── user `edulearn`, rootless Docker, user-1007.slice (5 GB, 1.5 CPU) ──────────┐
+ │  web :3000 ◄─38000    api :3001 ◄─38001    admin :3002 ◄─38002 (off by default)        │
+ │         network edge (internet egress)  │  network backend (internal: no route out)    │
+ │                                   postgres 17, redis 7                                 │
+ └────────────────────────────────────────────────────────────────────────────────────────┘
  Supabase (hosted, unchanged): Auth and Storage only
 ```
 
-- **Supabase keeps Auth and Storage.** Web and mobile sign in with Supabase,
-  the API verifies Supabase JWTs, and images stay in Supabase Storage. Only
-  the app's Postgres data (`public` and `drizzle` schemas) moves to the VPS.
-- Only Caddy publishes ports. Postgres and Redis are reachable only inside
-  the Docker network.
-- Images are built on the VPS; there is no registry.
+## Isolation model
+
+| Layer | What it does |
+| --- | --- |
+| User | `edulearn` has no `docker`, `sudo` or other groups, a locked password, home `0700`. Oren's `/opt/oren` is `0750 deploy`, so it is unreadable. |
+| Docker | edulearn runs its **own rootless daemon** (`systemctl --user`, socket `/run/user/<uid>/docker.sock`). The root daemon socket is denied, and the deploy scripts refuse any daemon that is not rootless. |
+| Resources | `/etc/systemd/system/user-<uid>.slice.d/50-edulearn-limits.conf`: `MemoryMax=5G`, `MemoryHigh=4.5G`, `CPUQuota=150%`, `TasksMax=4096`, lower CPU and IO weight. Every container also has `mem_limit`, `cpus` and `pids_limit`. |
+| Inbound | Containers publish only on `BIND_ADDR`, the `oren_oren` gateway (`/etc/edulearn/network.env`). One ufw rule admits ports 38000-38002 on that bridge from that subnet. Nothing listens on a public address. |
+| Outbound | `edulearn-egress.service` (`/usr/local/sbin/edulearn-egress.sh`) matches the edulearn UID and its subordinate UIDs in `OUTPUT`. It rejects loopback, host and private addresses (other tenants' bridges included). It allows DNS, the internet, and this host's public 80/443 (edulearn's own domains through Caddy). |
+| Containers | Non-root users, `read_only` root filesystems with small `tmpfs` mounts, `cap_drop: [ALL]`, `no-new-privileges`, an init process, health checks, `restart: unless-stopped`. Postgres and Redis sit on an `internal` network. |
+
+**Why ports on the gateway address and not a unix socket:** a socket would
+need a new bind mount in Oren's Caddy container, which means editing Oren's
+compose file and recreating its proxy. The gateway address is only reachable
+from the host and from containers on `oren_oren`. ufw scopes it to that bridge
+and subnet, and nothing new has to run inside Oren. Oren's PR previews sit on
+other bridges, so they cannot reach edulearn.
 
 ## Files
 
 | Path | Purpose |
 | --- | --- |
-| `apps/{web,admin,api}/Dockerfile` | Per-app images, built from the repo root |
-| `deploy/compose.yaml` | The stack |
-| `deploy/Caddyfile` | Domains and reverse proxy |
-| `deploy/.env` | Domains, ACME email, Postgres password |
-| `deploy/env/{api,web,admin}.env` | App settings and secrets |
-| `deploy/scripts/deploy.sh` | Build and (re)start everything |
-| `deploy/scripts/rollback.sh` | Go back to the previous images |
-| `deploy/scripts/migrate-from-supabase.sh` | One-time data copy from Supabase |
-| `deploy/scripts/db-restore.sh` | Restore any dump (for example a nightly backup) |
-| `deploy/scripts/api-task.sh` | Run migrations, seeders and other API scripts |
-| `deploy/scripts/bootstrap-vps.sh` | One-time server setup |
-| `.github/workflows/deploy.yml` | Optional manual deploy button in GitHub Actions |
+| `deploy/compose.yaml` | The stack (rootless daemon only) |
+| `deploy/caddy/edulearn.caddy` | The site block added to Oren's Caddyfile |
+| `deploy/host/` | Root-owned host pieces: egress rules, slice limits, cgroup delegation |
+| `deploy/systemd/` | edulearn's user units (daily backup timer) |
+| `deploy/scripts/host-setup.sh` | One-time host setup, as root |
+| `deploy/scripts/caddy-site.sh` | Adds or removes the block in Oren's Caddyfile safely, as root |
+| `deploy/scripts/init-secrets.sh` | Creates the env files and generates local secrets |
+| `deploy/scripts/deploy.sh` | Build and (re)start; `rollback.sh` goes back one release |
+| `deploy/scripts/backup.sh` | Database dump with rotation (run by the timer) |
+| `deploy/scripts/isolation-check.sh` | Proves the isolation above |
+| `deploy/scripts/ci-deploy.sh` | Forced command for the GitHub Actions deploy key |
+| `deploy/scripts/migrate-from-supabase.sh`, `db-restore.sh`, `api-task.sh` | Data copy, restore, one-off API scripts |
 
-`deploy/.env`, `deploy/env/*.env` and `deploy/backups/` are git-ignored.
+On the server, everything lives in `/home/edulearn` (`0700`): the checkout in
+`~/edulearn`, secrets in `~/edulearn/deploy/.env` and `deploy/env/*.env`
+(`0600`, never committed), backups in `~/backups`, and Docker data in
+`~/.local/share/docker`.
 
-## 1. Prepare the server
+## 1. Host setup (root, once)
 
-A VPS with **4 GB RAM or more** and 2+ vCPUs (Ubuntu 22.04/24.04 or
-Debian 12). The Next.js builds are the memory peak; the bootstrap adds swap.
-
-```sh
-# As root on the VPS. Set SSH_PORT if sshd is not on 22.
-git clone https://github.com/dovidmoishe/edulearn.git /srv/edulearn
-sudo DEPLOY_USER=deploy bash /srv/edulearn/deploy/scripts/bootstrap-vps.sh
-sudo chown -R deploy:deploy /srv/edulearn
-```
-
-`deploy.sh` runs `git fetch` on every deploy. The repository is public, so
-HTTPS needs no credentials; if it becomes private, add a read-only
-[deploy key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys)
-and switch the remote to SSH.
-
-## 2. Configure
+Root runs scripts only from its own checkout, never from `~edulearn`, which
+the edulearn user can change.
 
 ```sh
-cd /srv/edulearn/deploy
-cp .env.example .env
-cp env/api.env.example env/api.env
-cp env/web.env.example env/web.env
-cp env/admin.env.example env/admin.env
-chmod 600 .env env/*.env
+git clone -b main https://github.com/dovidmoishe/edulearn.git /root/edulearn-setup
+bash /root/edulearn-setup/deploy/scripts/host-setup.sh
 ```
 
-Fill them in from the current production settings. Rules for these files:
+It is idempotent. Rerun it if the `oren_oren` network is ever recreated: the
+gateway address or bridge name may change.
 
-- **Wrap any value containing `$` in single quotes** (bcrypt hashes:
-  `ADMIN_PASSWORD_HASH='$2b$10$...'`). Unquoted `$` is treated as a variable.
-- **Leave optional settings commented out.** `KEY=` with nothing after it
-  sets an empty string, which overrides the API's built-in default.
-- `POSTGRES_PASSWORD` must be URL-safe: `openssl rand -hex 32`.
-- Do not set `POSTGRES_URL` or `REDIS_URL` in `api.env`; compose points them
-  at the local containers.
-- Keep `ENCRYPTION_KEY` and `ADMIN_WALLET_SECRET_KEY` identical to the
-  current production values.
-- `web.env` and `admin.env` are compiled into the Next.js builds, so a change
-  there needs a redeploy (`deploy.sh` notices and rebuilds).
+## 2. Checkout and secrets (as edulearn)
 
-## 3. First deploy and data migration (cutover)
+Become the user with `machinectl shell edulearn@` (or `sudo -iu edulearn`; the
+scripts set `XDG_RUNTIME_DIR` and `DOCKER_HOST` themselves).
 
-Lower the TTL on the DNS records a day ahead (for example 300 seconds).
+```sh
+git clone -b main https://github.com/dovidmoishe/edulearn.git ~/edulearn
+~/edulearn/deploy/scripts/init-secrets.sh
+```
 
-1. **Start the stack on the VPS.** The database is empty and DNS still points
-   at the old hosts, so nobody reaches it yet.
+`init-secrets.sh` generates `POSTGRES_PASSWORD` and the admin
+`SESSION_SECRET` and lists what is still empty. Copy those values from the
+current production settings (Vercel for web and admin, Railway for the API)
+straight into the files with an editor on the server. Do not paste them into
+chat or commit them. Rules:
 
-   ```sh
-   ./deploy/scripts/deploy.sh
-   ```
+- Wrap any value containing `$` in single quotes (bcrypt hashes).
+- Leave optional settings commented out. `KEY=` sets an empty string.
+- Do not set `POSTGRES_URL` or `REDIS_URL` in `api.env`; compose sets them.
+- Keep `ENCRYPTION_KEY`, `ADMIN_WALLET_SECRET_KEY`, `UNSUBSCRIBE_SECRET` and
+  `MOBILE_API_KEY` identical to production.
+- `web.env` and `admin.env` are compiled into the Next.js builds.
 
-   Caddy cannot get certificates until DNS points here; it retries on its own.
+## 3. Deploy
 
-2. **Stop writes on the old deployment.** Stop the old API or put it in
-   maintenance. Anything written to Supabase after the next step starts is
-   not copied.
+```sh
+~/edulearn/deploy/scripts/deploy.sh            # latest origin/main
+~/edulearn/deploy/scripts/deploy.sh <ref>      # a branch, tag or commit
+~/edulearn/deploy/scripts/install-user-units.sh  # once: daily backups
+~/edulearn/deploy/scripts/isolation-check.sh
+```
 
-3. **Copy the data.** In the Supabase dashboard, open *Connect* and copy the
-   **Session pooler** connection string (port 5432). The direct
-   `db.<ref>.supabase.co` host is IPv6-only and Docker has no IPv6 by
-   default; the transaction pooler (6543) does not work with `pg_dump`.
+`deploy.sh` checks out the commit, builds api, web and admin one at a time,
+then starts them and waits for health checks. Before each build it waits until
+the host's 1-minute load is below `BUILD_MAX_LOAD` (2.5), so it stays out of
+the way of Oren's CI. The slice caps it either way. It never runs migrations.
 
-   ```sh
-   ./deploy/scripts/migrate-from-supabase.sh
-   # paste the connection string when asked (input is hidden)
-   ```
-
-   It dumps the `public` and `drizzle` schemas to
-   `deploy/backups/supabase-<time>.dump`, restores them in one transaction,
-   and compares the row count of every table on both sides. It stops if
-   anything differs. Row-level security policies are listed and skipped:
-   they were for Supabase's `anon`/`authenticated` roles, often call
-   `auth.uid()` (absent here), and the API never used them.
-
-4. **Point DNS at the VPS**: `edulearn.fun`, `www.edulearn.fun`,
-   `api.edulearn.fun`, `mobile.edulearn.fun`, `admin.edulearn.fun`
-   (A and, if the VPS has IPv6, AAAA records).
-
-5. **Check** that each domain loads with a valid certificate, sign in on web
-   and mobile, and watch the logs: `docker compose logs -f api`.
-
-Keep the Supabase project: Auth and Storage still run there. The old
-Supabase tables stay untouched and can serve as a fallback until you are
-confident in the move.
-
-The mobile app needs no release if `api.edulearn.fun` stays the API domain.
-
-## Everyday operations
-
-Run these from `/srv/edulearn` on the VPS. Use `docker compose` inside
-`deploy/`.
-
-| Task | Command |
-| --- | --- |
-| Deploy latest `main` | `./deploy/scripts/deploy.sh` |
-| Deploy a branch, tag or commit | `./deploy/scripts/deploy.sh <ref>` |
-| Roll back to the previous images | `./deploy/scripts/rollback.sh` |
-| Status | `cd deploy && docker compose ps` |
-| Logs | `cd deploy && docker compose logs -f api` |
-| Restart one service | `cd deploy && docker compose restart api` |
-| Postgres shell | `cd deploy && docker compose exec postgres psql -U edulearn` |
-
-`deploy.sh` fetches from `origin`, checks out the commit (detached), builds
-api, web and admin one at a time, restarts what changed, and waits for every
-health check. It never runs database migrations. Containers restart, so
-expect a few seconds of downtime per deploy.
+**Rollback:** `~/edulearn/deploy/scripts/rollback.sh` restarts the images that
+were live before the last deploy. Database changes are not rolled back:
+restore a dump for that.
 
 ### From GitHub Actions
 
-`.github/workflows/deploy.yml` adds a manual **Run workflow** button that
-SSHes in and runs `deploy.sh` for the selected branch's commit. It needs the
-repository secrets listed at the top of that file. Nothing deploys on push.
+`.github/workflows/deploy.yml` (manual) logs in as `edulearn` with a key that
+`authorized_keys` limits to `ci-deploy.sh`. That script accepts only a commit
+SHA. Never give the workflow a root or `deploy` key.
 
-### Database migrations and API scripts
+## 4. The Caddy block in Oren's proxy (root)
 
-Migrations, seeders and cleanup scripts are explicit. `api-task.sh` runs any
-script from `apps/api/package.json` against the VPS database:
-
-```sh
-./deploy/scripts/api-task.sh migrate:legacy   # apply new SQL migrations
-./deploy/scripts/api-task.sh migrate          # drizzle-kit push
-./deploy/scripts/api-task.sh seed:rewards
-```
-
-The SQL migration history does not replay on an empty database:
-`0035_equal_sway.sql` fails with "multiple primary keys for table
-user_follows". Production gets its schema and migration journal from
-the Supabase dump, so new migrations apply on top of it.
-
-### Backups
-
-`db-backup` dumps the whole database every `BACKUP_INTERVAL_SECONDS` (daily)
-to `deploy/backups/edulearn-<time>.dump`. It keeps `BACKUP_KEEP_DAYS` (14)
-days. These stay on the same disk as the database, so **copy them off the
-server** as well (for example `rclone` or `restic` to object storage on a
-cron).
-
-Restore one (it replaces the current data in a single transaction):
+`deploy/caddy/edulearn.caddy` serves `edulearn.fun` (with `www` redirected),
+`api.edulearn.fun` and `mobile.edulearn.fun`. Admin is not served from here.
+Add it, from root's checkout:
 
 ```sh
-./deploy/scripts/db-restore.sh deploy/backups/edulearn-<time>.dump --force
+cd /root/edulearn-setup && git pull
+deploy/scripts/caddy-site.sh check    # validate in a throwaway container only
+deploy/scripts/caddy-site.sh apply    # back up, write, validate, reload
+deploy/scripts/caddy-site.sh remove   # take it out again
 ```
+
+`apply` backs up `/opt/oren/Caddyfile` to `/opt/oren/backups/`. It records
+Oren's sites (oren.finance, its API health, admin, docs, www) before and
+after, and restores the backup if validation, the reload or any of those
+answers change.
+
+Oren's `deploy-production.yml` overwrites `/opt/oren/Caddyfile` from the
+oren-finance repository on every Oren deploy, and that removes the block.
+Until oren-finance imports it (see the deploy report), rerun
+`caddy-site.sh apply` after each Oren deploy.
+
+## 5. Cutover from Vercel, Railway and Supabase
+
+edulearn.fun is live on Vercel (web, admin) and Railway (api, mobile), with
+data in Supabase Postgres. Moving it:
+
+1. Deploy here with the production secrets. Nobody reaches it yet.
+2. Lower the DNS TTLs (Vercel DNS) a day ahead.
+3. Stop writes on the old API, then run
+   `deploy/scripts/migrate-from-supabase.sh`. It dumps `public` and `drizzle`
+   from the Session pooler URL, restores them in one transaction and compares
+   row counts.
+4. Point the A records for `edulearn.fun`, `www`, `api` and `mobile` at the
+   VPS, then run `caddy-site.sh apply`. Caddy gets certificates once DNS
+   resolves here.
+5. Check sign-in on web and mobile, and watch `docker compose logs -f api`.
+
+## Everyday operations (as edulearn, in `~/edulearn/deploy`)
+
+| Task | Command |
+| --- | --- |
+| Status | `docker compose ps` |
+| Logs | `docker compose logs -f api` |
+| Restart one service | `docker compose restart api` |
+| Postgres shell | `docker compose exec postgres psql -U edulearn` |
+| Back up now | `scripts/backup.sh` |
+| Restore a dump | `scripts/db-restore.sh ~/backups/edulearn-<time>.dump --force` |
+| API task | `scripts/api-task.sh migrate:legacy` |
+
+Compose needs `BIND_ADDR`: the user's `~/.bashrc` (written by
+`host-setup.sh`) loads it from `/etc/edulearn/network.env`, along with
+`DOCKER_HOST` for the rootless daemon.
+
+Backups stay on the same disk as the database. Copy them off the server as
+well, for example with `restic` or `rclone` from `~/backups`.

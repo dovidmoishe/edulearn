@@ -1,6 +1,7 @@
 import {
   Body,
   BadRequestException,
+  ForbiddenException,
   Controller,
   Get,
   Param,
@@ -16,7 +17,10 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { WalletService } from './wallet.service';
 import { PublicKey } from '@solana/web3.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { verifyUserAuthorization } from '../common/helpers/authorization.helper';
+import {
+  getAuthenticatedUserId,
+  verifyUserAuthorization,
+} from '../common/helpers/authorization.helper';
 import { DeviceInfo, OnrampWebhookData } from './wallet.service';
 import { AuthService } from '../auth/auth.service';
 import { Throttle } from '@nestjs/throttler';
@@ -27,6 +31,19 @@ export class WalletController {
     private walletService: WalletService,
     private authService: AuthService,
   ) {}
+
+  private async verifyWalletOwner(
+    authUser: Record<string, unknown>,
+    address: string,
+  ) {
+    if (authUser?.role === 'marketplace') return;
+    const account = await this.authService.getUserById(
+      getAuthenticatedUserId(authUser),
+    );
+    if (!account?.address || account.address !== address) {
+      throw new ForbiddenException('This wallet does not belong to you');
+    }
+  }
 
   @Post('onramp/initiate/:userId')
   @UseGuards(JwtAuthGuard)
@@ -131,21 +148,17 @@ export class WalletController {
   @Throttle({ default: { limit: 40, ttl: 60_000 } })
   @Post('onramp-webhook')
   @HttpCode(200)
-  async onrampWebhook(@Req() req: RawBodyRequest<FastifyRequest>) {
+  onrampWebhook(@Req() req: RawBodyRequest<FastifyRequest>) {
     try {
       const raw = req.rawBody?.toString();
       if (raw === undefined || raw === '') {
         throw new BadRequestException('Empty webhook body');
       }
 
-      console.log('Raw Body:', raw);
-
-      const webhookData = JSON.parse(raw);
-
-      console.log('=== Webhook Parsed ===');
-      console.log(webhookData);
-
-      await this.walletService.processWebhookEvent(webhookData);
+      // The provider does not sign webhooks, so these events only drive the
+      // in-app order status and never move funds or credit accounts.
+      const webhookData = JSON.parse(raw) as OnrampWebhookData;
+      this.walletService.processWebhookEvent(webhookData);
 
       return {
         success: true,
@@ -160,9 +173,11 @@ export class WalletController {
   @Get('onramp-webhook/pending/:address')
   @UseGuards(JwtAuthGuard)
   async getPendingWebhookEvents(
+    @Request() req: { user: Record<string, unknown> },
     @Response({ passthrough: false }) res: FastifyReply,
     @Param('address') address: string,
   ) {
+    await this.verifyWalletOwner(req.user, address);
     try {
       const events = this.walletService.getPendingWebhookEvents(address);
       return res.status(200).send({
@@ -180,10 +195,12 @@ export class WalletController {
   @Post('onramp-webhook/clear/:address')
   @UseGuards(JwtAuthGuard)
   async clearWebhookEvent(
+    @Request() req: { user: Record<string, unknown> },
     @Response({ passthrough: false }) res: FastifyReply,
     @Param('address') address: string,
     @Body() data: { eventId: string },
   ) {
+    await this.verifyWalletOwner(req.user, address);
     try {
       this.walletService.clearWebhookEvent(address, data.eventId);
       return res.status(200).send({

@@ -26,6 +26,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useAnimatedValue,
 } from "react-native";
 
 const getHighQualityImageUrl = (
@@ -69,7 +70,7 @@ function SkeletonBar({
   radius?: number;
   style?: object;
 }) {
-  const opacity = useRef(new Animated.Value(0.45)).current;
+  const opacity = useAnimatedValue(0.45);
 
   useEffect(() => {
     const loop = Animated.loop(

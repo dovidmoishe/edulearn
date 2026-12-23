@@ -132,7 +132,7 @@ export default function SetupUsername() {
       await useUserStore.getState().setUserAsync();
 
       Alert.alert("Success", "Profile updated successfully!");
-      router.push("/auth/identity");
+      router.replace("/auth/identity");
     } catch (error: any) {
       Alert.alert("Update failed", error.message || "Please try again");
     } finally {

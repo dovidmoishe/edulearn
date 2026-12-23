@@ -14,6 +14,8 @@ import { SocialModule } from 'src/social/social.module';
 import { LeaderboardModule } from 'src/leaderboard/leaderboard.module';
 import { CloudinaryModule } from 'src/common/cloudinary/cloudinary.module';
 import { RemindersModule } from 'src/reminders/reminders.module';
+import { RedisModule } from 'src/redis/redis.module';
+import { SeekerAuthService } from './seeker-auth.service';
 
 @Module({
   imports: [
@@ -28,9 +30,10 @@ import { RemindersModule } from 'src/reminders/reminders.module';
     forwardRef(() => SocialModule),
     LeaderboardModule,
     RemindersModule,
+    RedisModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtAuthGuard, ApiKeyGuard],
+  providers: [AuthService, SeekerAuthService, JwtAuthGuard, ApiKeyGuard],
   exports: [AuthService, JwtAuthGuard, ApiKeyGuard],
 })
 export class AuthModule {}

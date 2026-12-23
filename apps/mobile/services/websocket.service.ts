@@ -25,9 +25,19 @@ class WebSocketService {
       throw new Error("No authentication token available");
     }
 
+    this.socket?.removeAllListeners();
+    this.socket?.disconnect();
+
     const wsURL = this.getSocketUrl();
     const socket = io(`${wsURL}/socket`, {
-      auth: { token: session.access_token },
+      // Read the token on every (re)connect so reconnects after the access
+      // token expires don't fail authentication.
+      auth: (cb) => {
+        supabase.auth
+          .getSession()
+          .then(({ data }) => cb({ token: data.session?.access_token }))
+          .catch(() => cb({}));
+      },
       transports: ["websocket", "polling"],
       reconnection: true,
       reconnectionDelay: 1000,
@@ -38,6 +48,22 @@ class WebSocketService {
 
     socket.onAny((event, payload) => {
       this.anyHandlers.forEach((handler) => handler(event, payload));
+    });
+
+    // The server drops a socket when its token expires. Socket.IO does not
+    // retry those on its own, so reconnect, which sends a fresh token; the
+    // realtime store re-subscribes its rooms on "realtime.connected".
+    let serverDropsInARow = 0;
+    socket.on("realtime.connected", () => {
+      serverDropsInARow = 0;
+    });
+    socket.on("disconnect", (reason) => {
+      if (reason !== "io server disconnect" || this.socket !== socket) return;
+      serverDropsInARow += 1;
+      if (serverDropsInARow > 3) return;
+      setTimeout(() => {
+        if (this.socket === socket && !socket.connected) socket.connect();
+      }, 1000 * serverDropsInARow);
     });
 
     this.socket = socket;

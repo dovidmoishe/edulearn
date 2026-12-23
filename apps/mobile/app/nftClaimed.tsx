@@ -122,7 +122,7 @@ const NftClaimed = (_props: Props) => {
             <Image
               source={{ uri: reward.imageUrl }}
               style={styles.nftImage}
-              resizeMode="contain"
+              contentFit="contain"
             />
           )}
           <Text

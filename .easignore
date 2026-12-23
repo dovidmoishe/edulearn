@@ -26,3 +26,5 @@ apps/mobile/.kotlin/
 apps/mobile/profiles/
 apps/mobile/web-build/
 apps/mobile/app-example/
+apps/mobile/android/
+apps/mobile/ios/

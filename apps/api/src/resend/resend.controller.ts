@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { AdminApiKeyGuard } from 'src/auth/guards/admin-api-key.guard';
 import { Throttle } from '@nestjs/throttler';
 import { ResendService } from './resend.service';
 
@@ -8,11 +9,13 @@ export class ResendController {
   constructor(private readonly resendService: ResendService) {}
 
   @Get('add-users')
+  @UseGuards(AdminApiKeyGuard)
   async addUsersToContactList() {
     return await this.resendService.addAllUsersToResendContactList();
   }
 
   @Get('users-not-in-contacts')
+  @UseGuards(AdminApiKeyGuard)
   async getUsersNotInContacts() {
     return await this.resendService.getUsersNotInResendContacts();
   }

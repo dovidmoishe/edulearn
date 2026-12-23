@@ -2,6 +2,7 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import satori from 'satori';
 import { Resvg } from '@resvg/resvg-js';
 import axios from 'axios';
+import { isFetchableImageUrl, publicImageAgent } from './public-image-agent';
 import db from '../../drizzle';
 import { user, roadmap, roadMapStep } from '../../lib/db/schema';
 import { eq, asc } from 'drizzle-orm';
@@ -164,13 +165,25 @@ export class CardsService implements OnModuleInit {
       return this.imageCache.get(url);
     }
 
+    if (!isFetchableImageUrl(url)) {
+      console.error(`Refusing to fetch card image from ${url}`);
+      return undefined;
+    }
+
     try {
       const res = await axios.get(url, {
         responseType: 'arraybuffer',
         timeout: 5000,
-        maxRedirects: 2,
+        maxRedirects: 0,
+        maxContentLength: 5 * 1024 * 1024,
+        httpsAgent: publicImageAgent,
+        proxy: false,
       });
-      const mime = res.headers['content-type'] || 'image/png';
+      const mime = String(res.headers['content-type'] || 'image/png');
+      if (!mime.startsWith('image/')) {
+        console.error(`Card image ${url} is not an image (${mime})`);
+        return undefined;
+      }
       const base64 = Buffer.from(res.data).toString('base64');
       const dataUrl = `data:${mime};base64,${base64}`;
 
@@ -225,7 +238,9 @@ export class CardsService implements OnModuleInit {
                     type: 'div',
                     props: {
                       style: {
-                        display: 'inline-flex',
+                        // Satori has no inline-flex; hug the content instead.
+                        display: 'flex',
+                        alignSelf: 'flex-start',
                         alignItems: 'center',
                         gap: '12px',
                         background: theme.card,
@@ -340,8 +355,8 @@ export class CardsService implements OnModuleInit {
         },
       } as any,
       {
-        width: 1080,
-        height: 1080,
+        width: 1200,
+        height: 630,
         fonts: [
           { name: 'Satoshi', data: this.regular!, weight: 400 },
           { name: 'Satoshi', data: this.bold!, weight: 700 },

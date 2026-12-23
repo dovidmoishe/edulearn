@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import type { RedisClientType } from 'redis';
 import db from '../../drizzle';
-import { eq, and, sql, desc } from 'drizzle-orm';
+import { eq, and, sql, desc, gte } from 'drizzle-orm';
 import {
   xpActivity,
   user,
@@ -11,12 +12,21 @@ import {
 import { RewardsService } from '../rewards/rewards.service';
 import { SubmitQuizDto } from './dto/submit-quiz.dto';
 import { RoadmapService } from '../roadmap/roadmap.service';
+import { takeQuizAnswerKey } from './quiz-answer-key';
+
+export type GradedQuizAnswer = {
+  question: string;
+  selectedAnswer: string;
+  correctAnswer: string;
+  isCorrect: boolean;
+};
 
 @Injectable()
 export class ActivityService {
   constructor(
     private rewardService: RewardsService,
     private roadmapService: RoadmapService,
+    @Inject('REDIS') private readonly redis: RedisClientType,
   ) {}
 
   private buildActivityPaginationMeta(
@@ -46,6 +56,34 @@ export class ActivityService {
       hasNextPage: resolvedHasNextPage,
       hasPrevPage: page > 1,
     };
+  }
+
+  /**
+   * Records the app's streak bonus entry in the user's history, at most once
+   * a day. The server grants the bonus XP itself when it updates the streak,
+   * so this never adds XP.
+   */
+  async recordStreakBonus(userId: string, title: string) {
+    const startOfDay = new Date();
+    startOfDay.setUTCHours(0, 0, 0, 0);
+    const [existing] = await db
+      .select()
+      .from(xpActivity)
+      .where(
+        and(
+          eq(xpActivity.userId, userId),
+          eq(xpActivity.type, 'streak'),
+          gte(xpActivity.createdAt, startOfDay),
+        ),
+      )
+      .limit(1);
+    if (existing) return existing;
+
+    const [newActivity] = await db
+      .insert(xpActivity)
+      .values({ userId, title, type: 'streak', xpEarned: 1 })
+      .returning();
+    return newActivity;
   }
 
   async createActivity(data: {
@@ -136,39 +174,69 @@ export class ActivityService {
   }
 
   async submitQuiz(submitQuizDto: SubmitQuizDto) {
+    if (!submitQuizDto.chatId) {
+      throw new BadRequestException('Chat ID is required');
+    }
+
+    // Grade against the answers saved when the quiz was generated. Taking
+    // the key also means a quiz can only be submitted once.
+    const answerKey = await takeQuizAnswerKey(
+      this.redis,
+      submitQuizDto.userId,
+      submitQuizDto.chatId,
+    );
+    if (!answerKey) {
+      throw new BadRequestException(
+        'This quiz has expired or was already submitted',
+      );
+    }
+
+    const validatedAnswers: GradedQuizAnswer[] = answerKey.map(
+      (expected, index) => {
+        const selectedAnswer =
+          submitQuizDto.answers[index]?.selectedAnswer ?? '';
+        return {
+          question: expected.question,
+          selectedAnswer,
+          correctAnswer: expected.correctAnswer,
+          isCorrect: selectedAnswer.trim() === expected.correctAnswer.trim(),
+        };
+      },
+    );
+
+    return this.recordGradedQuiz({
+      userId: submitQuizDto.userId,
+      chatId: submitQuizDto.chatId,
+      title: submitQuizDto.title,
+      validatedAnswers,
+    });
+  }
+
+  /**
+   * Grants XP, and any roadmap NFT, for a quiz the server has graded.
+   * Callers must grade the answers themselves; never pass client grading.
+   */
+  async recordGradedQuiz({
+    userId,
+    chatId,
+    title,
+    validatedAnswers,
+  }: {
+    userId: string;
+    chatId?: string;
+    title?: string;
+    validatedAnswers: GradedQuizAnswer[];
+  }) {
     try {
-      let correctCount = 0;
-      const validatedAnswers: {
-        question: string;
-        selectedAnswer: string;
-        correctAnswer: string;
-        isCorrect: boolean;
-      }[] = [];
-
-      for (const answer of submitQuizDto.answers) {
-        const isCorrect =
-          answer.selectedAnswer.trim() === answer.correctAnswer.trim();
-        if (isCorrect) {
-          correctCount++;
-        }
-        validatedAnswers.push({
-          question: answer.question,
-          selectedAnswer: answer.selectedAnswer,
-          correctAnswer: answer.correctAnswer,
-          isCorrect,
-        });
-      }
-
-      const totalQuestions = submitQuizDto.answers.length;
+      const correctCount = validatedAnswers.filter((a) => a.isCorrect).length;
+      const totalQuestions = validatedAnswers.length;
       const xpEarned = correctCount;
 
-      if (submitQuizDto.chatId) {
-        console.log(`Quiz submitted for chatId: ${submitQuizDto.chatId}`);
-
+      if (chatId) {
         const roadmapData = await db
           .select()
           .from(roadmap)
-          .where(eq(roadmap.chatId, submitQuizDto.chatId));
+          .where(eq(roadmap.chatId, chatId));
 
         if (roadmapData.length > 0 && roadmapData[0].claimableNFT) {
           const existingReward = await db
@@ -176,36 +244,23 @@ export class ActivityService {
             .from(userReward)
             .where(
               and(
-                eq(userReward.userId, submitQuizDto.userId),
+                eq(userReward.userId, userId),
                 eq(userReward.rewardId, roadmapData[0].claimableNFT),
               ),
             );
 
-          if (existingReward.length === 0) {
-            if (correctCount > 8) {
-              console.log(
-                `User ${submitQuizDto.userId} scored ${correctCount}/${totalQuestions}, checking if they should receive NFT for roadmap ${roadmapData[0].id}`,
-              );
-              await this.roadmapService.checkAndAwardRoadmapNFT(
-                roadmapData[0].id,
-                submitQuizDto.userId,
-              );
-            } else {
-              console.log(
-                `User ${submitQuizDto.userId} scored ${correctCount}/${totalQuestions}, score must be > 8 to earn NFT`,
-              );
-            }
-          } else {
-            console.log(
-              `User ${submitQuizDto.userId} already has NFT ${roadmapData[0].claimableNFT}, skipping check`,
+          if (existingReward.length === 0 && correctCount > 8) {
+            await this.roadmapService.checkAndAwardRoadmapNFT(
+              roadmapData[0].id,
+              userId,
             );
           }
         }
       }
 
       const activity = await this.createActivity({
-        userId: submitQuizDto.userId,
-        title: submitQuizDto.title || 'Quiz',
+        userId,
+        title: title || 'Quiz',
         type: 'quiz',
         xpEarned,
       });
@@ -216,7 +271,7 @@ export class ActivityService {
         totalQuestions,
         xpEarned,
         validatedAnswers,
-        chatId: submitQuizDto.chatId,
+        chatId,
       };
     } catch (error) {
       console.error('Failed to submit quiz', error);
@@ -341,9 +396,24 @@ export class ActivityService {
 
   async getUserWithActivities(
     userId: string,
-  ): Promise<{ user: User; activities: any[] }> {
+  ): Promise<{ user: Partial<User>; activities: any[] }> {
     try {
-      const userData = await db.select().from(user).where(eq(user.id, userId));
+      // Any signed-in user can view a profile, so only public fields leave.
+      const userData = await db
+        .select({
+          id: user.id,
+          name: user.name,
+          username: user.username,
+          profilePictureURL: user.profilePictureURL,
+          learning: user.learning,
+          level: user.level,
+          xp: user.xp,
+          streak: user.streak,
+          verified: user.verified,
+          quizCompleted: user.quizCompleted,
+        })
+        .from(user)
+        .where(eq(user.id, userId));
       if (!userData.length) {
         throw new Error(`User with id ${userId} not found`);
       }

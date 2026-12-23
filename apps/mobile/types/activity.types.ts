@@ -30,13 +30,6 @@ export type PaginatedActivitiesResponse = {
   pagination: ActivityPagination;
 };
 
-export type CreateActivityRequest = {
-  userId: string;
-  type: XpActivityType;
-  title: string;
-  xpEarned: number;
-};
-
 export type QuizAnswerSubmit = {
   question: string;
   selectedAnswer: string;

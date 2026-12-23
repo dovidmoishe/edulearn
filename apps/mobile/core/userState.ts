@@ -1,11 +1,11 @@
 import { User } from "@/interface/User";
-import { ActivityService } from "@/services/activity.service";
 import { UserService } from "@/services/auth.service";
 import {
   readStoredTheme,
   THEME_STORAGE_KEY,
   writeStoredTheme,
 } from "@/utils/design";
+import { disconnectSeeker } from "@/utils/seeker";
 import { supabase } from "@/utils/supabase";
 import { syncEddyXpWidgetFromUser } from "@/utils/syncEddyXpWidget";
 import {
@@ -13,13 +13,18 @@ import {
   STORE_REVIEW_USER_COMPLETED_KEY,
 } from "@/utils/storeReviewPrompt";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Appearance } from "react-native";
 import { create } from "zustand";
 import useActivityStore from "./activityState";
+import useAgentStore from "./agentStore";
 import useChatStore from "./chatState";
 import useCommunityStore from "./communityState";
+import useFlashCardStore from "./flashCardState";
 import useLeaderboardStore from "./leaderboardState";
 import useMobileStore from "./mobileStore";
 import useNotificationsStore from "./notificationsState";
+import useChatQuizStore from "./quizState";
+import usePublicQuizStore from "./quizStore";
 import useReferralStore from "./referralState";
 import useRewardsStore from "./rewardsState";
 import useRoadmapStore from "./roadmapState";
@@ -34,20 +39,10 @@ interface UserState {
   streakModalVisible: boolean;
   setStreakModalVisible: (visible: boolean) => void;
   setUserAsync: () => Promise<void>;
+  refreshUserFromServer: () => Promise<User | null>;
   setUser: (user: User) => void;
   logout: () => Promise<void>;
   clearAllUserData: () => Promise<void>;
-  updateUserPoints: ({
-    userId,
-    title,
-    type,
-    xpEarned,
-  }: {
-    userId: string;
-    title: string;
-    type: "quiz" | "chat" | "streak";
-    xpEarned: number;
-  }) => void;
   updateLevel: (
     level: "novice" | "beginner" | "intermediate" | "advanced" | "expert",
   ) => void;
@@ -67,7 +62,6 @@ interface UserState {
 }
 
 const userService = new UserService();
-const activityService = new ActivityService();
 
 const calculateAndUpdateStreak = async (
   user: User,
@@ -93,7 +87,6 @@ const calculateAndUpdateStreak = async (
         (1000 * 60 * 60 * 24),
     );
 
-    const previousStreak = user.streak || 0;
     let newStreak: number;
 
     if (daysDiff === 0) {
@@ -104,16 +97,8 @@ const calculateAndUpdateStreak = async (
       newStreak = 1;
     }
 
+    // The server grants and records the streak bonus XP itself.
     await userService.updateUserStreak(user.id, newStreak);
-
-    if (newStreak > previousStreak && newStreak >= 3) {
-      await activityService.createActivity({
-        userId: user.id,
-        type: "streak",
-        title: `${newStreak}-day XP Streak Bonus`,
-        xpEarned: 1,
-      });
-    }
 
     return newStreak;
   } catch {
@@ -122,6 +107,27 @@ const calculateAndUpdateStreak = async (
     await userService.updateUserStreak(user.id, fallbackStreak);
     return fallbackStreak;
   }
+};
+
+let inFlightUserLoad: Promise<void> | null = null;
+
+/** Clears every store that holds data belonging to the signed-in user. */
+const resetUserScopedStores = () => {
+  syncEddyXpWidgetFromUser(null);
+  useChatStore.getState().resetState();
+  useRewardsStore.getState().resetState();
+  useSocialStore.getState().resetState();
+  useMobileStore.getState().resetRealtime();
+  useCommunityStore.getState().resetState();
+  useRoadmapStore.getState().resetState();
+  useActivityStore.getState().resetState();
+  useLeaderboardStore.getState().resetState();
+  useNotificationsStore.getState().resetState();
+  useReferralStore.getState().resetState();
+  useFlashCardStore.getState().resetState();
+  useAgentStore.getState().resetState();
+  usePublicQuizStore.getState().resetState();
+  useChatQuizStore.getState().clearQuiz();
 };
 
 const useUserStore = create<UserState>((set, get) => ({
@@ -143,100 +149,90 @@ const useUserStore = create<UserState>((set, get) => ({
     })),
   setStreakModalVisible: (visible: boolean) =>
     set({ streakModalVisible: visible }),
-  setUserAsync: async () => {
-    set({ isLoading: true });
-    try {
-      const {
-        data: { user: authUser },
-        error,
-      } = await supabase.auth.getUser();
-
-      if (error) {
-        //console.error("Supabase auth error:", error);
-        return;
-      }
-
-      if (!authUser || !authUser.email) {
-        return;
-      }
-
-      const userFromDB = await userService.getUser(authUser.email);
-
-      if (!userFromDB) {
-        return;
-      }
-
-      const updatedStreak = await calculateAndUpdateStreak(
-        userFromDB,
-        userFromDB.lastLoggedIn,
-      );
-      const userData = {
-        id: userFromDB.id,
-        name: userFromDB.name || "User",
-        email: authUser.email,
-        address: userFromDB.address || null,
-        credits: userFromDB.credits || 0,
-        xp: userFromDB.xp || 0,
-        streak: updatedStreak,
-        referralCode: userFromDB.referralCode || "",
-        level: userFromDB.level || "beginner",
-        referralCount: userFromDB.referralCount || 0,
-        username: userFromDB.username || "User",
-        referredBy: userFromDB.referredBy || null,
-        quizCompleted: userFromDB.quizCompleted,
-        isPremium: userFromDB.isPremium || false,
-        profilePictureURL: userFromDB.profilePictureURL || null,
-        quizLimit: userFromDB.quizLimit,
-      };
-
-      set({ user: userData });
-      syncEddyXpWidgetFromUser(userData);
-      useLeaderboardStore
-        .getState()
-        .syncCachedUser(userData, { includeAllTimeXp: true });
-
-      await get().fetchWalletBalance();
-    } catch (error) {
-      //console.error("Failed to fetch user data:", error);
-      throw error;
-    } finally {
-      set({ isLoading: false });
-    }
+  refreshUserFromServer: async () => {
+    const current = get().user;
+    if (!current?.email) return null;
+    const fresh = await userService.getUser(current.email);
+    if (!fresh) return null;
+    const latest = get().user;
+    if (!latest || latest.id !== current.id) return null;
+    const user: User = {
+      ...latest,
+      credits: fresh.credits || 0,
+      xp: fresh.xp || 0,
+      isPremium: fresh.isPremium || false,
+      quizLimit: fresh.quizLimit,
+      quizCompleted: fresh.quizCompleted,
+    };
+    set({ user });
+    return user;
   },
+  setUserAsync: () => {
+    // The splash screen and the auth listener both load the user at launch;
+    // share one request so the streak is only calculated once.
+    inFlightUserLoad ??= (async () => {
+      set({ isLoading: true });
+      try {
+        const {
+          data: { user: authUser },
+          error,
+        } = await supabase.auth.getUser();
 
-  updateUserPoints: ({
-    type,
-    title,
-    xpEarned,
-  }: {
-    type: "quiz" | "streak" | "chat";
-    title: string;
-    xpEarned: number;
-  }) => {
-    const currentUser = get().user;
-    if (!currentUser || !currentUser.email) return;
+        if (error) {
+          //console.error("Supabase auth error:", error);
+          return;
+        }
 
-    set((state) => ({
-      user: state.user
-        ? { ...state.user, xp: (state.user.xp || 0) + xpEarned }
-        : null,
-    }));
-    const updatedUser = get().user;
-    syncEddyXpWidgetFromUser(updatedUser);
-    if (updatedUser) {
-      useLeaderboardStore
-        .getState()
-        .syncCachedUser(updatedUser, { includeAllTimeXp: true });
-    }
+        if (!authUser || !authUser.email) {
+          return;
+        }
 
-    activityService
-      .createActivity({
-        userId: currentUser?.id as unknown as string,
-        title,
-        type,
-        xpEarned,
-      })
-      .catch(() => {});
+        const userFromDB = await userService.getUser(authUser.email);
+
+        if (!userFromDB) {
+          return;
+        }
+
+        const updatedStreak = await calculateAndUpdateStreak(
+          userFromDB,
+          userFromDB.lastLoggedIn,
+        );
+        const userData = {
+          id: userFromDB.id,
+          name: userFromDB.name || "User",
+          email: authUser.email,
+          address: userFromDB.address || null,
+          credits: userFromDB.credits || 0,
+          xp: userFromDB.xp || 0,
+          streak: updatedStreak,
+          referralCode: userFromDB.referralCode || "",
+          level: userFromDB.level || "beginner",
+          referralCount: userFromDB.referralCount || 0,
+          username: userFromDB.username || "User",
+          referredBy: userFromDB.referredBy || null,
+          quizCompleted: userFromDB.quizCompleted,
+          isPremium: userFromDB.isPremium || false,
+          profilePictureURL: userFromDB.profilePictureURL || null,
+          quizLimit: userFromDB.quizLimit,
+        };
+
+        set({ user: userData });
+        syncEddyXpWidgetFromUser(userData);
+        useLeaderboardStore
+          .getState()
+          .syncCachedUser(userData, { includeAllTimeXp: true });
+
+        await get().fetchWalletBalance();
+      } catch (error) {
+        //console.error("Failed to fetch user data:", error);
+        throw error;
+      } finally {
+        set({ isLoading: false });
+      }
+    })().finally(() => {
+      inFlightUserLoad = null;
+    });
+    return inFlightUserLoad;
   },
 
   updateUserPointsFromQuiz: (xpEarned: number) => {
@@ -302,32 +298,35 @@ const useUserStore = create<UserState>((set, get) => ({
   },
 
   logout: async () => {
+    // Clear local state first: the SIGNED_OUT listener in the root layout
+    // only acts while a user is still loaded, and the request may fail offline.
+    set({
+      user: null,
+      walletBalance: null,
+      isLoading: false,
+      walletBalanceLoading: false,
+    });
+    resetUserScopedStores();
     try {
-      await supabase.auth.signOut();
       await AsyncStorage.removeItem("isReviewer");
-      set({
-        user: null,
-        walletBalance: null,
-        isLoading: false,
-        walletBalanceLoading: false,
-      });
-      syncEddyXpWidgetFromUser(null);
-      useChatStore.getState().resetState();
-      useRewardsStore.getState().resetState();
-      useSocialStore.getState().resetState();
-      useMobileStore.getState().resetRealtime();
-      useCommunityStore.getState().resetState();
-      useRoadmapStore.getState().resetState();
-      useActivityStore.getState().resetState();
-      useLeaderboardStore.getState().resetState();
-      useNotificationsStore.getState().resetState();
-      useReferralStore.getState().resetState();
+      await supabase.auth.signOut();
     } catch {
-      //console.error("Logout failed:", error);
+      // Local state is already cleared.
     }
+    // Let the next person on this phone sign in with their own wallet.
+    await disconnectSeeker();
   },
 
   clearAllUserData: async () => {
+    // Clear local state before signing out so the SIGNED_OUT listener stays idle.
+    set({
+      user: null,
+      walletBalance: null,
+      isLoading: false,
+      walletBalanceLoading: false,
+      theme: "light",
+    });
+    resetUserScopedStores();
     try {
       await supabase.auth.signOut();
       await AsyncStorage.multiRemove([
@@ -338,25 +337,7 @@ const useUserStore = create<UserState>((set, get) => ({
         "lastReviewRequest",
         THEME_STORAGE_KEY,
       ]);
-
-      set({
-        user: null,
-        walletBalance: null,
-        isLoading: false,
-        walletBalanceLoading: false,
-        theme: "light",
-      });
-      syncEddyXpWidgetFromUser(null);
-      useChatStore.getState().resetState();
-      useRewardsStore.getState().resetState();
-      useSocialStore.getState().resetState();
-      useMobileStore.getState().resetRealtime();
-      useCommunityStore.getState().resetState();
-      useRoadmapStore.getState().resetState();
-      useActivityStore.getState().resetState();
-      useLeaderboardStore.getState().resetState();
-      useNotificationsStore.getState().resetState();
-      useReferralStore.getState().resetState();
+      await disconnectSeeker();
     } catch (error) {
       //console.error("Clear all user data failed:", error);
       throw error;
@@ -430,5 +411,12 @@ const useUserStore = create<UserState>((set, get) => ({
       .syncCachedUser(nextUser, { includeAllTimeXp: true });
   },
 }));
+
+// Native UI (alerts, keyboards, date pickers, the status bar on Android)
+// follows the system appearance unless told otherwise; keep it on the theme
+// chosen in the app.
+useUserStore.subscribe((state, previous) => {
+  if (state.theme !== previous.theme) Appearance.setColorScheme(state.theme);
+});
 
 export default useUserStore;

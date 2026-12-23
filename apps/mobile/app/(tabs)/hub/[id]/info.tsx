@@ -26,6 +26,8 @@ import {
 } from "react-native";
 import Modal from "react-native-modal";
 
+const FALLBACK_COMMUNITY_IMAGE = require("@/assets/images/solana.jpg");
+
 const communityService = new CommunityService();
 
 type MemberRow =
@@ -438,11 +440,11 @@ const RoomInfo = () => {
             ]}
           >
             <Image
-              source={{
-                uri:
-                  community.imageUrl ||
-                  "https://s2.coinmarketcap.com/static/img/coins/200x200/5426.png",
-              }}
+              source={
+                community.imageUrl
+                  ? { uri: community.imageUrl }
+                  : FALLBACK_COMMUNITY_IMAGE
+              }
               style={styles.communityImage}
             />
             <View style={styles.communityDetails}>

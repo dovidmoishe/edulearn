@@ -1,5 +1,4 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import axios from "axios";
+import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { supabase } from "./supabase";
 
 const httpClient = axios.create({
@@ -14,35 +13,12 @@ const httpClient = axios.create({
 httpClient.interceptors.request.use(
   async (config) => {
     try {
-      const unauthenticatedEndpoints = ["/auth/signup"];
-      const isUnauthenticatedEndpoint = unauthenticatedEndpoints.some(
-        (endpoint) => config.url?.includes(endpoint),
-      );
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
 
-      if (isUnauthenticatedEndpoint) {
-        return config;
-      }
-
-      const isReviewer = await AsyncStorage.getItem("isReviewer");
-
-      if (isReviewer === "true") {
-        const reviewerApiKey = process.env.EXPO_PUBLIC_REVIEWER_API_KEY;
-        if (reviewerApiKey) {
-          config.headers["x-reviewer-key"] = reviewerApiKey;
-        } else {
-          console.error(
-            "❌ EXPO_PUBLIC_REVIEWER_API_KEY not found in environment",
-          );
-        }
-      } else {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-
-        if (session?.access_token) {
-          config.headers.Authorization = `Bearer ${session.access_token}`;
-        } else {
-        }
+      if (session?.access_token) {
+        config.headers.Authorization = `Bearer ${session.access_token}`;
       }
     } catch (error) {
       console.error("❌ Error in request interceptor:", error);
@@ -56,11 +32,33 @@ httpClient.interceptors.request.use(
   },
 );
 
+type RetriableConfig = InternalAxiosRequestConfig & { _authRetried?: boolean };
+
 httpClient.interceptors.response.use(
-  (response) => {
-    return response;
-  },
-  (error) => {
+  (response) => response,
+  async (error: AxiosError) => {
+    const config = error.config as RetriableConfig | undefined;
+    const isSessionRequest = Boolean(config?.headers?.Authorization);
+
+    // A 401 on a session-authenticated request usually means the access token
+    // expired. Refresh once and retry; if refreshing fails, sign out so the
+    // auth listener returns the user to onboarding.
+    if (
+      error.response?.status === 401 &&
+      config &&
+      isSessionRequest &&
+      !config._authRetried
+    ) {
+      config._authRetried = true;
+      const { data, error: refreshError } =
+        await supabase.auth.refreshSession();
+      if (!refreshError && data.session?.access_token) {
+        config.headers.Authorization = `Bearer ${data.session.access_token}`;
+        return httpClient(config);
+      }
+      await supabase.auth.signOut().catch(() => undefined);
+    }
+
     return Promise.reject(error);
   },
 );

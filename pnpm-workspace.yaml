@@ -12,10 +12,6 @@ resolvePeersFromWorkspaceRoot: false
 publicHoistPattern:
   - '*@remotion*'
 
-# This override previously lived in mobile's npm-only configuration.
-overrides:
-  react-native-worklets: 0.8.0-bundle-mode-preview-2
-
 # Bind React type declarations to the consuming app rather than a hoisted copy.
 # These libraries use React types but do not declare the type peer themselves.
 packageExtensions:

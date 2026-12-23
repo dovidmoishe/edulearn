@@ -51,7 +51,8 @@ const Quiz = () => {
       !timerStarted &&
       !quizState.quizCompleted
     ) {
-      setTimeout(() => setTimerStarted(true), 1000);
+      const t = setTimeout(() => setTimerStarted(true), 1000);
+      return () => clearTimeout(t);
     }
   }, [
     quizState.questions.length,
@@ -89,17 +90,16 @@ const Quiz = () => {
   useEffect(() => {
     if (quizState.quizCompleted || !timerStarted) return;
     const timer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          handleFinishQuizRef.current?.();
-          return 0;
-        }
-        return prev - 1;
-      });
+      setTimeLeft((prev) => Math.max(prev - 1, 0));
     }, 1000);
     return () => clearInterval(timer);
   }, [quizState.quizCompleted, timerStarted]);
+
+  useEffect(() => {
+    if (timerStarted && timeLeft === 0 && !quizState.quizCompleted) {
+      void handleFinishQuizRef.current?.();
+    }
+  }, [timerStarted, timeLeft, quizState.quizCompleted]);
 
   const renderContent = () => {
     if (quizState.loading) return <QuizLoadingScreen theme={theme} />;

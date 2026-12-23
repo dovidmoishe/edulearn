@@ -28,6 +28,22 @@ export class CommunityController {
     private readonly realtimePublisher: RealtimePublisherService,
   ) {}
 
+  /**
+   * The user a request acts as: always the signed-in user. Clients used to
+   * send their own id because some tokens did not match their account; the
+   * guard now resolves that, so a client-sent id is only honoured for the
+   * admin app (marketplace key).
+   */
+  private actingUserId(
+    req: { user: { sub: string; role?: string } },
+    requestedUserId?: string,
+  ): string {
+    if (req.user.role === 'marketplace' && requestedUserId) {
+      return requestedUserId;
+    }
+    return req.user.sub;
+  }
+
   @Post()
   async createCommunity(
     @Request() req,
@@ -48,8 +64,19 @@ export class CommunityController {
   }
 
   @Get('all')
-  async getAllCommunities() {
-    return await this.communityService.getAllCommunities();
+  async getAllCommunities(@Request() req) {
+    const communities = await this.communityService.getAllCommunities();
+    if (req.user.role === 'marketplace') return communities;
+    // Private communities, and their invite codes, are for members only.
+    const memberOf = new Set(
+      (await this.communityService.getUserCommunities(req.user.sub)).map(
+        (joined) => joined.id,
+      ),
+    );
+    return communities.filter(
+      (candidate) =>
+        candidate.visibility === 'public' || memberOf.has(candidate.id),
+    );
   }
 
   @Get('invite/:inviteCode')
@@ -65,9 +92,16 @@ export class CommunityController {
   }
 
   @Get(':communityId')
-  async getCommunityById(@Param('communityId') communityId: string) {
+  async getCommunityById(
+    @Request() req,
+    @Param('communityId') communityId: string,
+  ) {
     const community = await this.communityService.getCommunityById(communityId);
-    if (!community) {
+    const hidden =
+      community?.visibility === 'private' &&
+      req.user.role !== 'marketplace' &&
+      !(await this.communityService.isUserMember(req.user.sub, communityId));
+    if (!community || hidden) {
       throw new NotFoundException(`Community with id ${communityId} not found`);
     }
     return community;
@@ -160,7 +194,7 @@ export class CommunityController {
     @Query('userId') userId?: string,
     @Query('membersLimit') membersLimit?: string,
   ) {
-    const dbUserId = userId || req.user.sub;
+    const dbUserId = this.actingUserId(req, userId);
     if (!dbUserId) {
       throw new ForbiddenException('User ID is required');
     }
@@ -247,6 +281,9 @@ export class CommunityController {
     }
 
     await this.communityService.removeMemberFromCommunity(userId, communityId);
+    await this.realtimePublisher
+      .removeUserFromCommunityRoom(communityId, userId)
+      .catch(() => undefined);
     return { message: 'Member removed successfully' };
   }
 
@@ -256,10 +293,7 @@ export class CommunityController {
     @Param('communityId') communityId: string,
     @Body() body: { userId: string },
   ) {
-    const userId = body.userId;
-    if (!userId) {
-      throw new ForbiddenException('User ID is required');
-    }
+    const userId = this.actingUserId(req, body?.userId);
 
     const isMember = await this.communityService.isUserMember(
       userId,
@@ -283,7 +317,7 @@ export class CommunityController {
     @Param('communityId') communityId: string,
     @Query('userId') userId?: string,
   ) {
-    const dbUserId = userId || req.user.sub;
+    const dbUserId = this.actingUserId(req, userId);
     if (!dbUserId) {
       throw new ForbiddenException('User ID is required');
     }
@@ -310,7 +344,7 @@ export class CommunityController {
       userId?: string;
     },
   ) {
-    const dbUserId = body.userId || req.user.sub;
+    const dbUserId = this.actingUserId(req, body.userId);
     if (!dbUserId) {
       throw new ForbiddenException('User ID is required');
     }
@@ -321,6 +355,11 @@ export class CommunityController {
     );
     if (role !== 'mod') {
       throw new ForbiddenException('Only moderators can update join requests');
+    }
+
+    const existing = await this.communityService.getJoinRequestById(requestId);
+    if (!existing || existing.communityId !== body.communityId) {
+      throw new NotFoundException('Join request not found');
     }
 
     const request = await this.communityService.updateJoinRequestStatus(
@@ -349,6 +388,24 @@ export class CommunityController {
     @Request() req,
     @Param('requestId') requestId: string,
   ) {
+    const request = await this.communityService.getJoinRequestById(requestId);
+    if (!request) {
+      throw new NotFoundException('Join request not found');
+    }
+    // The requester can withdraw it; a moderator can dismiss it.
+    const actingUserId = this.actingUserId(req);
+    if (request.userId !== actingUserId) {
+      const role = await this.communityService.getMemberRole(
+        actingUserId,
+        request.communityId,
+      );
+      if (role !== 'mod') {
+        throw new ForbiddenException(
+          'Only the requester or a moderator can delete this request',
+        );
+      }
+    }
+
     await this.communityService.deleteJoinRequest(requestId);
     return { message: 'Join request deleted successfully' };
   }
@@ -360,7 +417,7 @@ export class CommunityController {
     @Body()
     body: { content: string; mentionedUserIds?: string[]; userId?: string },
   ) {
-    const dbUserId = body.userId || req.user.sub;
+    const dbUserId = this.actingUserId(req, body.userId);
     if (!dbUserId) {
       throw new ForbiddenException('User ID is required');
     }
@@ -429,7 +486,7 @@ export class CommunityController {
     @Param('communityId') communityId: string,
     @Body() body: { isTyping: boolean; userId?: string },
   ) {
-    const dbUserId = body.userId || req.user.sub;
+    const dbUserId = this.actingUserId(req, body.userId);
     if (!dbUserId) {
       throw new ForbiddenException('User ID is required');
     }
@@ -473,7 +530,7 @@ export class CommunityController {
     @Query('offset') offset?: string,
     @Query('userId') userId?: string,
   ) {
-    const dbUserId = userId || req.user.sub;
+    const dbUserId = this.actingUserId(req, userId);
     if (!dbUserId) {
       throw new ForbiddenException('User ID is required');
     }
@@ -538,7 +595,7 @@ export class CommunityController {
       throw new NotFoundException('Message not found');
     }
 
-    const dbUserId = body?.userId || req.user.sub;
+    const dbUserId = this.actingUserId(req, body?.userId);
     if (!dbUserId) {
       throw new ForbiddenException('User ID is required');
     }
@@ -571,7 +628,7 @@ export class CommunityController {
     @Param('messageId') messageId: string,
     @Body() body: { reaction: string; userId?: string; communityId?: string },
   ) {
-    const dbUserId = body.userId || req.user.sub;
+    const dbUserId = this.actingUserId(req, body.userId);
     if (!dbUserId) {
       throw new ForbiddenException('User ID is required');
     }

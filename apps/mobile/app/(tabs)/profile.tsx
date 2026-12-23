@@ -3,7 +3,6 @@ import DailyCheckInStreak from "@/components/rewards/streak";
 import useRoadmapStore from "@/core/roadmapState";
 import useUserStore from "@/core/userState";
 import { useTheme } from "@/hooks/useTheme";
-import { UserService } from "@/services/auth.service";
 import { WalletService } from "@/services/wallet.service";
 import { levels } from "@/utils/constants";
 import {
@@ -85,7 +84,6 @@ const Profile = (props: Props) => {
   const { width } = useWindowDimensions();
 
   const walletService = new WalletService();
-  const authService = new UserService();
   const {
     roadmaps,
     fetchRoadmaps,
@@ -221,8 +219,11 @@ const Profile = (props: Props) => {
     try {
       setIsBurning(true);
       await walletService.burnEDLN(user?.id || "", 1000);
-      await authService.incrementCredits(user?.id || "", 3);
-      await fetchWalletBalance();
+      // The server adds the credits for the burn itself.
+      await Promise.all([
+        fetchWalletBalance(),
+        useUserStore.getState().refreshUserFromServer(),
+      ]);
       setIsBurning(false);
       setBurnSuccessModalVisible(true);
     } catch (_error: any) {
@@ -272,7 +273,7 @@ const Profile = (props: Props) => {
                       : require("@/assets/images/memoji.png")
                   }
                   style={styles.profileAvatar}
-                  resizeMode="cover"
+                  contentFit="cover"
                 />
                 <Text
                   style={[styles.cardText, { flex: 1, color: colors.heroText }]}

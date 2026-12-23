@@ -181,6 +181,12 @@ export class AIService extends BaseService {
           }
 
           if (fullResponse) {
+            // The connection dropped before the server sent "done", so the
+            // answer is incomplete. Say so instead of showing it as finished.
+            const notice =
+              "\n\n_The response was interrupted. Please try again._";
+            fullResponse += notice;
+            onToken(notice, "content");
             onComplete({
               id: responseId || generateUUID(),
               role: "assistant",

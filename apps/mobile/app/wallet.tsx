@@ -2,6 +2,7 @@ import BackButton from "@/components/common/backButton";
 import Toast, { ToastType } from "@/components/common/Toast";
 import SolanaQR from "@/components/wallet/SolanaQR";
 import useUserStore from "@/core/userState";
+import { isSeekerAccountEmail } from "@/utils/seeker";
 import { UserService } from "@/services/auth.service";
 import { CardSharingService } from "@/services/cardSharing.service";
 import { DeviceInfo, WalletService } from "@/services/wallet.service";
@@ -46,6 +47,7 @@ const cardSharingService = new CardSharingService();
 
 function Wallet() {
   const { user, theme } = useUserStore();
+  const isSeekerAccount = isSeekerAccountEmail(user?.email);
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const topPadding = getScreenTopPadding(insets);
@@ -1400,40 +1402,55 @@ function Wallet() {
                   </Text>
                 </TouchableOpacity>
               )}
-              <TouchableOpacity
-                onPress={() => {
-                  setBuyMethod("cash");
-                  handleInitiateOnramp();
-                }}
-                disabled={isProcessingOnramp}
-                style={[
-                  styles.optionButton,
-                  theme === "dark" && {
-                    backgroundColor: "#2E3033",
-                    borderColor: "#2E3033",
-                  },
-                  isProcessingOnramp && styles.disabledButton,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.optionTitle,
-                    theme === "dark" && { color: "#E0E0E0" },
-                  ]}
-                >
-                  Buy with Cash
-                </Text>
+              {/* Cash purchases send a code by email, which Seeker
+                  accounts cannot receive. */}
+              {isSeekerAccount ? (
                 <Text
                   style={[
                     styles.optionSubtitle,
                     theme === "dark" && { color: "#B3B3B3" },
                   ]}
                 >
-                  {purchaseType === "sol"
-                    ? "Purchase SOL with bank transfer"
-                    : "Purchase EDLN with bank transfer"}
+                  Paying by bank transfer needs an email address, so it
+                  isn&apos;t available for Seeker accounts. Tap Receive SOL to
+                  send SOL from your Seeker wallet instead.
                 </Text>
-              </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  onPress={() => {
+                    setBuyMethod("cash");
+                    handleInitiateOnramp();
+                  }}
+                  disabled={isProcessingOnramp}
+                  style={[
+                    styles.optionButton,
+                    theme === "dark" && {
+                      backgroundColor: "#2E3033",
+                      borderColor: "#2E3033",
+                    },
+                    isProcessingOnramp && styles.disabledButton,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.optionTitle,
+                      theme === "dark" && { color: "#E0E0E0" },
+                    ]}
+                  >
+                    Buy with Cash
+                  </Text>
+                  <Text
+                    style={[
+                      styles.optionSubtitle,
+                      theme === "dark" && { color: "#B3B3B3" },
+                    ]}
+                  >
+                    {purchaseType === "sol"
+                      ? "Purchase SOL with bank transfer"
+                      : "Purchase EDLN with bank transfer"}
+                  </Text>
+                </TouchableOpacity>
+              )}
               <TouchableOpacity
                 onPress={() => {
                   setPurchaseType(null);

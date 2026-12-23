@@ -1,0 +1,13 @@
+[Unit]
+Description=Restrict edulearn's outbound connections to the internet and its own public sites
+After=network-online.target ufw.service
+Wants=network-online.target
+Before=user@EDULEARN_UID.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/edulearn-egress.sh
+
+[Install]
+WantedBy=multi-user.target

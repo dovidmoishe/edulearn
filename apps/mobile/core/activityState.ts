@@ -1,9 +1,5 @@
 import { ActivityService } from "@/services/activity.service";
-import type {
-  ActivityPagination,
-  CreateActivityRequest,
-  XpActivity,
-} from "@/types/activity.types";
+import type { ActivityPagination, XpActivity } from "@/types/activity.types";
 import { create } from "zustand";
 
 interface Activity {
@@ -37,8 +33,6 @@ interface ActivityState {
   fetchNextActivitiesPage: (userId: string) => Promise<void>;
   fetchQuizActivities: (userId: string) => Promise<void>;
   fetchQuizXpTotal: (userId: string) => Promise<void>;
-
-  addActivity: (activity: CreateActivityRequest) => Promise<void>;
 
   resetState: () => void;
 }
@@ -173,52 +167,6 @@ const useActivityStore = create<ActivityState>((set, get) => ({
           error instanceof Error
             ? error.message
             : "Failed to fetch quiz XP total",
-      });
-    }
-  },
-
-  addActivity: async (activityData) => {
-    try {
-      set({ isLoading: true, error: null });
-      const newActivity = normalizeActivity(
-        await activityService.createActivity(activityData),
-      );
-
-      if (activityData.type === "quiz") {
-        set((state) => ({
-          quizActivities: [newActivity, ...state.quizActivities],
-          quizXpTotal: state.quizXpTotal + activityData.xpEarned,
-        }));
-      }
-
-      set((state) => {
-        const nextTotal = state.activityPagination
-          ? state.activityPagination.total + 1
-          : null;
-        const nextTotalPages =
-          state.activityPagination && nextTotal !== null
-            ? Math.ceil(nextTotal / state.activityPagination.limit)
-            : null;
-
-        return {
-          activities: [newActivity, ...state.activities],
-          activityPagination: state.activityPagination
-            ? {
-                ...state.activityPagination,
-                total: nextTotal as number,
-                totalPages: nextTotalPages as number,
-                hasNextPage:
-                  state.activityPagination.page < (nextTotalPages as number),
-              }
-            : null,
-          isLoading: false,
-        };
-      });
-    } catch (error) {
-      set({
-        isLoading: false,
-        error:
-          error instanceof Error ? error.message : "Failed to add activity",
       });
     }
   },

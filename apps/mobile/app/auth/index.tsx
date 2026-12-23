@@ -19,6 +19,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  type ScrollViewInstance,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -28,7 +29,7 @@ const Auth = () => {
     referralCode?: string | string[];
   }>();
   const theme = useUserStore((state) => state.theme);
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
   const insets = useSafeAreaInsets();
   const topPadding = getScreenTopPadding(insets);
   const normalizedReferralCode = useMemo(() => {
@@ -214,73 +215,12 @@ const Auth = () => {
       }
 
       if (formData.email === "playreview@edulearn.com") {
-        if (isSignUp) {
-          router.push({
-            pathname: "/auth/verifyOtp",
-            params: {
-              email: formData.email,
-              isSignUp: "1",
-              name: formData.name,
-              referralCode: formData.referralCode || "",
-              username: formData.username || "",
-              isReviewer: "1",
-            },
-          });
-        } else {
-          router.push({
-            pathname: "/auth/verifyOtp",
-            params: {
-              email: formData.email,
-              isReviewer: "1",
-            },
-          });
-        }
+        router.push({
+          pathname: "/auth/verifyOtp",
+          params: { email: formData.email, isReviewer: "1" },
+        });
+        setLoading(false);
         return;
-      }
-
-      if (isSignUp) {
-        try {
-          const { UserService } = await import("@/services/auth.service");
-          const { generateUUID } = await import("@/utils/constants");
-          const userService = new UserService();
-          const userId = generateUUID();
-
-          const newUser = await userService.createUser({
-            id: userId,
-            name: formData.name,
-            email: formData.email,
-            referralCode: formData.referralCode || "",
-            username: formData.username,
-          });
-
-          if (!newUser) {
-            Alert.alert(
-              "Sign Up Failed",
-              "Failed to create account. Please try again.",
-            );
-            setLoading(false);
-            return;
-          }
-        } catch (dbError: any) {
-          const errorMessage =
-            dbError?.response?.data?.message ||
-            dbError?.message ||
-            "Unknown error";
-
-          if (
-            errorMessage.toLowerCase().includes("already exists") ||
-            errorMessage.toLowerCase().includes("duplicate")
-          ) {
-            Alert.alert(
-              "Account Already Exists",
-              "This email is already registered. Please try logging in instead.",
-            );
-          } else {
-            Alert.alert("Sign Up Failed", `Error: ${errorMessage}`);
-          }
-          setLoading(false);
-          return;
-        }
       }
 
       const { error } = await supabase.auth.signInWithOtp({
@@ -302,21 +242,22 @@ const Auth = () => {
           Alert.alert("Authentication Error", error.message);
         }
 
-        if (isSignUp) {
-          Alert.alert(
-            "Partial Account Created",
-            "Database user created but email verification failed. Please contact support.",
-          );
-        }
         return;
       }
 
+      // The account is created after the code is verified, so it is keyed
+      // to the signed-in user.
       router.push({
         pathname: "/auth/verifyOtp",
-        params: {
-          email: formData.email,
-          isLogin: isSignUp ? "0" : "1",
-        },
+        params: isSignUp
+          ? {
+              email: formData.email,
+              isLogin: "0",
+              name: formData.name,
+              username: formData.username,
+              referralCode: formData.referralCode || "",
+            }
+          : { email: formData.email, isLogin: "1" },
       });
     } catch (err) {
       Alert.alert(
@@ -375,7 +316,7 @@ const Auth = () => {
                 : require("@/assets/images/LOGO-1.png")
             }
             style={styles.logo}
-            resizeMode="contain"
+            contentFit="contain"
           />
         </View>
 
@@ -441,7 +382,7 @@ const Auth = () => {
                   : require("@/assets/images/icons/mail.png")
               }
               style={styles.icon}
-              resizeMode="contain"
+              contentFit="contain"
             />
           </View>
 

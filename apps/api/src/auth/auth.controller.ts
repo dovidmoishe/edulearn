@@ -10,12 +10,17 @@ import {
   BadRequestException,
   NotFoundException,
   ForbiddenException,
+  UnauthorizedException,
   UseGuards,
   Request,
   HttpCode,
   Req,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
+import {
+  SeekerAuthService,
+  type SeekerSignInRequest,
+} from './seeker-auth.service';
 import { signUpDetails } from 'types/auth';
 import { FlexibleAuthGuard } from './guards/flexible-auth.guard';
 import {
@@ -23,6 +28,14 @@ import {
   verifyUserEmail,
 } from '../common/helpers/authorization.helper';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { getAuthUserId, type AuthTokenPayload } from './guards/resolve-user-id';
+
+type AuthedRequest = {
+  user: AuthTokenPayload & {
+    role?: string;
+    app_metadata?: { provider?: string };
+  };
+};
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { UserResponse } from './auth.service';
 import type { FastifyRequest } from 'fastify';
@@ -30,7 +43,10 @@ import { parseProfileImageMultipart } from '../common/helpers/multipart-image.he
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly seekerAuthService: SeekerAuthService,
+  ) {}
 
   @HttpCode(200)
   @Throttle({ default: { limit: 15, ttl: 60_000 } })
@@ -52,10 +68,20 @@ export class AuthController {
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('signup')
-  async signUp(@Body() data: signUpDetails) {
-    const result = (await this.authService.createUser(
-      data,
-    )) as unknown as UserResponse;
+  @UseGuards(JwtAuthGuard)
+  async signUp(@Request() req: AuthedRequest, @Body() data: signUpDetails) {
+    // The account is keyed to the signed-in Supabase user, never to an id or
+    // email from the body.
+    const authUser = req.user;
+    const id = getAuthUserId(authUser);
+    if (!id || !authUser.email) {
+      throw new UnauthorizedException('Sign in with your email first');
+    }
+    const result = (await this.authService.createUser({
+      ...data,
+      id,
+      email: authUser.email,
+    })) as unknown as UserResponse;
     if (result instanceof Error) {
       throw new BadRequestException(result.message);
     }
@@ -63,7 +89,18 @@ export class AuthController {
   }
   @Get('email/:email')
   @UseGuards(FlexibleAuthGuard)
-  async getUserByEmail(@Param('email') email: string): Promise<UserResponse> {
+  async getUserByEmail(
+    @Request() req: AuthedRequest,
+    @Param('email') email: string,
+  ): Promise<UserResponse> {
+    // Profiles hold private fields (credits, wallet address, email), so each
+    // user can only read their own. The admin app uses the marketplace key.
+    if (
+      req.user.role !== 'marketplace' &&
+      email.toLowerCase() !== (req.user.email ?? '').toLowerCase()
+    ) {
+      throw new ForbiddenException('You can only read your own profile');
+    }
     const user = (await this.authService.getUserByEmail(email)) as UserResponse;
     if (!user) {
       throw new NotFoundException('User not found');
@@ -93,12 +130,33 @@ export class AuthController {
 
   @Get('id/:id')
   @UseGuards(FlexibleAuthGuard)
-  async getUserById(@Request() req, @Param('id') id: string) {
+  async getUserById(@Request() req: AuthedRequest, @Param('id') id: string) {
     const user = await this.authService.getUserById(id);
     if (!user) {
       throw new NotFoundException('User not found');
     }
-    return user;
+    // Any signed-in user can look up any id. The account's own holder and
+    // the admin key see the whole record without its secrets; everyone else
+    // sees the public profile.
+    if (req.user?.role === 'marketplace' || req.user?.sub === user.id) {
+      const ownUser: Partial<typeof user> = { ...user };
+      delete ownUser.encryptedPrivateKey;
+      delete ownUser.expoPushToken;
+      return ownUser;
+    }
+    return {
+      id: user.id,
+      name: user.name,
+      username: user.username,
+      profilePictureURL: user.profilePictureURL,
+      learning: user.learning,
+      level: user.level,
+      xp: user.xp,
+      streak: user.streak,
+      verified: user.verified,
+      quizCompleted: user.quizCompleted,
+      address: user.address,
+    };
   }
 
   @Put('edit')
@@ -147,32 +205,13 @@ export class AuthController {
     return await this.authService.uploadUserProfilePicture(email, buffer);
   }
 
-  @Put('address')
-  @UseGuards(FlexibleAuthGuard)
-  async updateUserAddress(
-    @Query('email') email: string,
-    @Query('address') address: string,
-  ) {
-    if (!email || !address) {
-      throw new BadRequestException('Missing email or address');
-    }
-    return await this.authService.updateUserAddress(email, address);
-  }
-
-  @Post('referral')
-  @UseGuards(FlexibleAuthGuard)
-  async incrementReferral(@Query('code') code: string) {
-    if (!code) throw new BadRequestException('Referral code is required');
-    const name = await this.authService.incrementReferralCount(code);
-    if (!name) throw new NotFoundException('Referral code not found');
-    return { referrer: name };
-  }
-
   @Get('leaderboard')
   @UseGuards(FlexibleAuthGuard)
-  async getLeaderboard() {
+  async getLeaderboard(@Request() req: AuthedRequest) {
     try {
-      const users = await this.authService.getAllUsersAndXP();
+      const users = await this.authService.getAllUsersAndXP({
+        includeEmail: req.user?.role === 'marketplace',
+      });
       return { users };
     } catch (error) {
       throw new BadRequestException('Failed to fetch leaderboard');
@@ -268,37 +307,10 @@ export class AuthController {
     }
   }
 
-  @Put('credits/:userId')
-  @UseGuards(FlexibleAuthGuard)
-  async updateCredits(
-    @Request() req,
-    @Param('userId') userId: string,
-    @Body() body: { credits: number },
-  ) {
-    if (!userId) throw new BadRequestException('User ID is required');
-    if (body.credits === undefined)
-      throw new BadRequestException('Credits amount is required');
-
-    if (body.credits > 3 || body.credits < -3) {
-      throw new BadRequestException('Credits amount must be between -3 and 3');
-    }
-
-    await verifyUserAuthorization(req.user, userId, 'updating credits');
-
-    try {
-      const updatedCredits = await this.authService.incrementCredits(
-        userId,
-        body.credits,
-      );
-      return { credits: updatedCredits };
-    } catch (error) {
-      throw new NotFoundException(error.message);
-    }
-  }
-
   @Get('search')
   @UseGuards(FlexibleAuthGuard)
   async searchUsers(
+    @Request() req: AuthedRequest,
     @Query('username') username: string,
     @Query('limit') limit?: number,
   ) {
@@ -308,13 +320,15 @@ export class AuthController {
 
     const limitValue = limit ? parseInt(limit.toString(), 10) : 10;
 
-    return this.authService.searchUsersByUsername(username, limitValue);
+    return this.authService.searchUsersByUsername(username, limitValue, {
+      includeEmail: req.user?.role === 'marketplace',
+    });
   }
 
   @Delete('user/:userId')
   @UseGuards(FlexibleAuthGuard)
   async deleteUser(
-    @Request() req,
+    @Request() req: AuthedRequest,
     @Param('userId') userId: string,
     @Query('supabaseUserId') supabaseUserId: string,
   ) {
@@ -324,10 +338,17 @@ export class AuthController {
 
     await verifyUserAuthorization(req.user, userId, 'deleting account');
 
+    // Delete the caller's own sign-in, never one named in the query string.
+    // Only the admin app (marketplace key) may name it.
+    const authUserId =
+      req.user.role === 'marketplace'
+        ? supabaseUserId
+        : getAuthUserId(req.user);
+
     try {
       const result = await this.authService.deleteUserDataAsync(
         userId,
-        supabaseUserId,
+        authUserId as string,
       );
       return result;
     } catch (error) {
@@ -338,37 +359,50 @@ export class AuthController {
     }
   }
 
+  @HttpCode(200)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post('seeker/challenge')
+  async createSeekerChallenge() {
+    return this.seekerAuthService.createChallenge();
+  }
+
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('seeker/sign-in')
+  async signInWithSeeker(@Body() body: SeekerSignInRequest) {
+    return this.seekerAuthService.signIn(body);
+  }
+
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('oauth/callback')
+  @UseGuards(JwtAuthGuard)
   async handleOAuthCallback(
-    @Body()
-    body: {
-      supabaseUserId: string;
-      email: string;
-      name: string;
-      provider: 'google' | 'apple';
-      providerId: string;
-    },
+    @Request() req: AuthedRequest,
+    @Body() body: { name?: string },
   ) {
-    if (
-      !body.supabaseUserId ||
-      !body.email ||
-      !body.provider ||
-      !body.providerId
-    ) {
-      throw new BadRequestException('Missing required OAuth fields');
+    // Identity comes from the verified token, not the body.
+    const authUser = req.user;
+    const id = getAuthUserId(authUser);
+    // Only labels the account; a user who first signed up by email keeps
+    // "email" as their primary provider.
+    const provider =
+      authUser.app_metadata?.provider === 'apple' ? 'apple' : 'google';
+    if (!id || !authUser.email) {
+      throw new UnauthorizedException('Sign in first');
     }
 
     const result = await this.authService.handleOAuthUser({
-      id: body.supabaseUserId,
-      email: body.email,
-      name: body.name || '',
-      provider: body.provider,
-      providerId: body.providerId,
+      id,
+      email: authUser.email,
+      name: body?.name || '',
+      provider,
+      providerId: id,
     });
 
+    // Older app versions only read these two fields.
     return {
-      ...result,
+      isNewUser: result.isNewUser,
+      needsUsername: result.needsUsername,
       message: result.isNewUser
         ? 'Account created successfully'
         : 'Logged in successfully',

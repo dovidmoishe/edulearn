@@ -174,16 +174,7 @@ export default function QuizLeaderboardScreen() {
         </Text>
       </View>
     ),
-    [
-      detail?.description,
-      detail?.questions.length,
-      detail?.title,
-      entries.length,
-      isDark,
-      screenStyles.text.primary,
-      screenStyles.text.secondary,
-      topEntry,
-    ],
+    [detail, entries.length, isDark, screenStyles, topEntry],
   );
 
   const renderRow = useCallback(

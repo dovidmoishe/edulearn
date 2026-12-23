@@ -4,13 +4,19 @@ import ScreenLoader from "@/components/common/ScreenLoader";
 import useUserStore from "@/core/userState";
 import { UserService } from "@/services/auth.service";
 import { NotificationService } from "@/services/notification.service";
-import { generateUUID } from "@/utils/constants";
+import { enterApp } from "@/utils/navigation";
 import { supabase } from "@/utils/supabase";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useRef, useState } from "react";
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  Alert,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 type Props = Record<string, never>;
 
@@ -25,18 +31,18 @@ function maskEmailHint(email: string) {
 }
 
 const VerifyOtp = (_props: Props) => {
-  const { email, isSignUp, name, referralCode, username, isReviewer, isLogin } =
+  const { email, isReviewer, isLogin, name, username, referralCode } =
     useLocalSearchParams<{
       email: string;
-      isSignUp?: string;
-      name?: string;
-      referralCode?: string;
-      username?: string;
       isReviewer?: string;
       isLogin?: string;
+      name?: string;
+      username?: string;
+      referralCode?: string;
     }>();
 
   const [otp, setOtp] = useState("");
+  const [reviewerPassword, setReviewerPassword] = useState("");
   const [timeLeft, setTimeLeft] = useState(2 * 60);
   const [loading, setLoading] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
@@ -52,13 +58,6 @@ const VerifyOtp = (_props: Props) => {
   }, [otp]);
 
   useEffect(() => {
-    if (isReviewer === "1" && email === "playreview@edulearn.com") {
-      handleReviewerLogin();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isReviewer, email]);
-
-  useEffect(() => {
     if (timeLeft <= 0) {
       setCanResend(true);
       return;
@@ -70,61 +69,38 @@ const VerifyOtp = (_props: Props) => {
     return () => clearInterval(timer);
   }, [timeLeft]);
 
+  // App and Play Store reviewers sign in to a real account with a password,
+  // since they can't receive the email code.
   const handleReviewerLogin = async () => {
+    if (loading || !reviewerPassword) return;
     setLoading(true);
-    setLoadingText("Authenticating reviewer account...");
-
+    setLoadingText("Signing in...");
     try {
-      const userService = new UserService();
-
-      if (isSignUp === "1") {
-        setLoadingText("Creating reviewer account...");
-
-        try {
-          const userId = generateUUID();
-          const newUser = await userService.createUser({
-            id: userId,
-            name: name || "Google Play Reviewer",
-            email: email,
-            referralCode: referralCode || "",
-            username: username || "playreview",
-          });
-          await AsyncStorage.setItem("isReviewer", "true");
-
-          setUser(newUser);
-          router.push("/auth/identity");
-        } catch (createError) {
-          try {
-            const userData = await userService.getUser(email);
-            setUser(userData);
-
-            router.push("/auth/welcome");
-          } catch (getUserError) {
-            Alert.alert(
-              "Account Access Failed",
-              "Unable to access reviewer account. Please contact support.",
-            );
-          }
-        }
-      } else {
-        setLoadingText("Loading reviewer profile...");
-
-        try {
-          await AsyncStorage.setItem("isReviewer", "true");
-          const userData = await userService.getUser(email);
-          setUser(userData);
-          router.push("/auth/welcome");
-        } catch (getUserError) {
-          Alert.alert(
-            "Profile Load Failed",
-            "Unable to load reviewer profile. Please contact support.",
-          );
-        }
+      const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password: reviewerPassword,
+      });
+      if (error) {
+        Alert.alert(
+          "Sign-in failed",
+          "Check the reviewer password and try again.",
+        );
+        return;
       }
-    } catch (error) {
+      await useUserStore.getState().setUserAsync();
+      if (!useUserStore.getState().user) {
+        await supabase.auth.signOut();
+        Alert.alert(
+          "Account not set up",
+          "The review account has no EduLearn profile yet. Please contact support.",
+        );
+        return;
+      }
+      enterApp();
+    } catch {
       Alert.alert(
-        "Authentication Failed",
-        "Unable to authenticate reviewer account. Please contact support.",
+        "Connection Error",
+        "Unable to sign in. Please check your connection and try again.",
       );
     } finally {
       setLoading(false);
@@ -141,10 +117,7 @@ const VerifyOtp = (_props: Props) => {
   };
 
   const handleResendOtp = async () => {
-    if (isReviewer === "1") {
-      Alert.alert("Not Required", "No OTP needed for reviewer account");
-      return;
-    }
+    if (isReviewer === "1") return;
 
     try {
       setResendLoading(true);
@@ -192,14 +165,24 @@ const VerifyOtp = (_props: Props) => {
     }
   };
 
-  const handleSubmit = async () => {
-    if (isReviewer === "1") {
-      Alert.alert(
-        "Not Required",
-        "Authentication is automatic for reviewer account",
-      );
-      return;
+  const createAccount = async (userService: UserService) => {
+    try {
+      await userService.createUser({
+        name: name || "",
+        username: username || "",
+        referralCode: referralCode || "",
+      });
+    } catch (error: any) {
+      const message = String(
+        error?.response?.data?.message || error?.message || "",
+      ).toLowerCase();
+      // Retrying after a dropped connection finds the account already made.
+      if (!message.includes("already exists")) throw error;
     }
+  };
+
+  const handleSubmit = async () => {
+    if (isReviewer === "1") return handleReviewerLogin();
 
     if (loading) return;
 
@@ -246,6 +229,10 @@ const VerifyOtp = (_props: Props) => {
 
         try {
           const userService = new UserService();
+          if (isLogin === "0") {
+            setLoadingText("Creating your account...");
+            await createAccount(userService);
+          }
           const userData = await userService.getUser(data.user.email || "");
 
           if (!userData) {
@@ -261,23 +248,23 @@ const VerifyOtp = (_props: Props) => {
           if (isLogin === "0") {
             NotificationService.scheduleNotification(
               "Welcome to EduLearn!",
-              "Account verified successfully! Let&apos;s set up your profile.",
+              "Account verified successfully! Let's set up your profile.",
               {
                 screen: "identity",
                 email: email,
               },
             );
-            router.push("/auth/identity");
+            router.replace("/auth/identity");
           } else {
             NotificationService.scheduleNotification(
               "Welcome Back!",
-              "You&apos;re all set up and ready to continue learning.",
+              "You're all set up and ready to continue learning.",
               {
                 screen: "welcome",
                 email: email,
               },
             );
-            router.push("/auth/welcome");
+            router.replace("/auth/welcome");
           }
         } catch (getUserError: any) {
           const errorMessage =
@@ -329,15 +316,57 @@ const VerifyOtp = (_props: Props) => {
         <Text
           style={[styles.boldText, theme === "dark" && { color: "#E0E0E0" }]}
         >
-          {isReviewer === "1" ? "Authenticating..." : "Verify account with OTP"}
+          {isReviewer === "1" ? "Reviewer sign-in" : "Verify account with OTP"}
         </Text>
         <Text
           style={[styles.subtitle, theme === "dark" && { color: "#B3B3B3" }]}
         >
           {isReviewer === "1"
-            ? "Logging in Google Play reviewer account automatically..."
+            ? "Enter the password for the review account."
             : `We've sent a 6-digit code to ${maskEmailHint(email || "")}`}
         </Text>
+
+        {isReviewer === "1" && (
+          <>
+            <View style={styles.formContainer}>
+              <TextInput
+                style={[
+                  styles.passwordInput,
+                  theme === "dark" && styles.passwordInputDark,
+                ]}
+                value={reviewerPassword}
+                onChangeText={setReviewerPassword}
+                placeholder="Password"
+                placeholderTextColor={theme === "dark" ? "#6B6B6B" : "#94A3B8"}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoFocus
+                editable={!loading}
+                onSubmitEditing={handleReviewerLogin}
+                returnKeyType="go"
+              />
+            </View>
+            <TouchableOpacity
+              style={[
+                styles.signInButton,
+                theme === "dark" && { backgroundColor: "#00FF80" },
+                (loading || !reviewerPassword) && styles.disabledButton,
+              ]}
+              onPress={handleReviewerLogin}
+              disabled={loading || !reviewerPassword}
+            >
+              <Text
+                style={[
+                  styles.buttonText,
+                  theme === "dark" && styles.buttonTextDark,
+                ]}
+              >
+                Sign in
+              </Text>
+            </TouchableOpacity>
+          </>
+        )}
 
         {isReviewer !== "1" && (
           <>
@@ -519,6 +548,22 @@ const styles = StyleSheet.create({
   },
   buttonTextDark: {
     color: "#000",
+  },
+  passwordInput: {
+    borderWidth: 1,
+    borderColor: "#EDF3FC",
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 16,
+    fontFamily: "Satoshi-Regular",
+    color: "#000",
+  },
+  passwordInputDark: {
+    borderColor: "#2E3033",
+    backgroundColor: "#131313",
+    color: "#E0E0E0",
   },
   disabledButton: {
     opacity: 0.5,

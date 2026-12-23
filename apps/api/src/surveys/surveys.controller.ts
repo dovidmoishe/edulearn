@@ -12,6 +12,10 @@ import {
 } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import * as jwt from 'jsonwebtoken';
+import {
+  resolveAccountId,
+  type AuthTokenPayload,
+} from 'src/auth/guards/resolve-user-id';
 import { AdminApiKeyGuard } from '../auth/guards/admin-api-key.guard';
 import {
   CreateSurveyDto,
@@ -43,26 +47,33 @@ export class SurveysController {
     @Headers('authorization') authorization: string | undefined,
     @Request() request: FastifyRequest,
   ) {
-    const userId = this.getOptionalUserId(authorization);
+    const userId = await this.getOptionalUserId(authorization);
     return await this.surveysService.submitResponse(surveyId, dto, userId, {
       userAgent: request.headers['user-agent'] ?? null,
     });
   }
 
-  private getOptionalUserId(authorization?: string): string | null {
+  private async getOptionalUserId(
+    authorization?: string,
+  ): Promise<string | null> {
     const [type, token] = authorization?.split(' ') ?? [];
     if (type !== 'Bearer' || !token) return null;
 
     const jwtSecret = process.env.SUPABASE_JWT_SECRET;
     if (!jwtSecret) return null;
 
+    let payload: AuthTokenPayload;
     try {
-      const payload = jwt.verify(token, jwtSecret) as JwtPayloadWithSub | string;
-      if (typeof payload === 'string') return null;
-      return payload.sub ?? null;
+      const verified = jwt.verify(token, jwtSecret) as
+        | JwtPayloadWithSub
+        | string;
+      if (typeof verified === 'string') return null;
+      payload = verified as AuthTokenPayload;
     } catch {
       return null;
     }
+    await resolveAccountId(payload);
+    return payload.sub ?? null;
   }
 }
 
@@ -111,6 +122,9 @@ export class AdminSurveysController {
     @Param('id') id: string,
     @Query('force') force?: string,
   ) {
-    return await this.surveysService.getOrGenerateAnalysis(id, force === 'true');
+    return await this.surveysService.getOrGenerateAnalysis(
+      id,
+      force === 'true',
+    );
   }
 }

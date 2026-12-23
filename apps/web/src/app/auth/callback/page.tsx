@@ -26,17 +26,15 @@ export default function AuthCallback() {
         
         try {
           const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
-          const provider = session.user.app_metadata?.provider as 'google' | 'apple' || 'google';
-          
+          // The API takes the account's identity from this token.
           const response = await fetch(`${API_URL}auth/oauth/callback`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${session.access_token}`,
+            },
             body: JSON.stringify({
-              supabaseUserId: session.user.id,
-              email: session.user.email,
               name: session.user.user_metadata?.full_name || session.user.user_metadata?.name || '',
-              provider: provider,
-              providerId: session.user.id
             })
           });
           

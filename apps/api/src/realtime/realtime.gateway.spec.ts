@@ -1,3 +1,7 @@
+jest.mock('src/auth/guards/resolve-user-id', () => ({
+  resolveAccountId: jest.fn().mockResolvedValue(undefined),
+}));
+
 import * as jwt from 'jsonwebtoken';
 import { RealtimeGateway } from './realtime.gateway';
 
@@ -50,8 +54,10 @@ describe('RealtimeGateway', () => {
     const client = {
       id: 'socket-1',
       handshake: { auth: { token }, headers: {} },
+      data: {},
       emit: jest.fn(),
       disconnect: jest.fn(),
+      once: jest.fn(),
     };
 
     await gateway.handleConnection(client as any);
@@ -63,6 +69,31 @@ describe('RealtimeGateway', () => {
       onlineUsers: 7,
     });
     expect(client.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('disconnects a socket when its token expires', async () => {
+    jest.useFakeTimers();
+    try {
+      const token = jwt.sign({ sub: 'user-1' }, jwtSecret, {
+        expiresIn: 60,
+      });
+      const client = {
+        id: 'socket-1',
+        handshake: { auth: { token }, headers: {} },
+        data: {},
+        emit: jest.fn(),
+        disconnect: jest.fn(),
+        once: jest.fn(),
+      };
+
+      await gateway.handleConnection(client as any);
+      expect(client.disconnect).not.toHaveBeenCalled();
+
+      jest.advanceTimersByTime(61_000);
+      expect(client.disconnect).toHaveBeenCalledWith(true);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('rejects a connection without a token', async () => {

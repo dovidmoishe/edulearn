@@ -28,14 +28,6 @@ export class RewardsService extends BaseService {
     return response.data;
   }
 
-  async claimRewardAdmin(userId: string, rewardId: string): Promise<any> {
-    const response = await this.executeRequest(
-      this.getClient().post("/rewards/claim/admin", { userId, rewardId }),
-    );
-    if (response.error) throw response.error;
-    return response.data;
-  }
-
   async getAllRewards(): Promise<Reward[]> {
     const response = await this.executeRequest<Reward[]>(
       this.getClient().get("/rewards"),
@@ -95,30 +87,6 @@ export class RewardsService extends BaseService {
     );
     if (response.error) throw response.error;
     return response.data!;
-  }
-
-  async awardRewardToUser(
-    userId: string,
-    rewardId: string,
-  ): Promise<UserRewardWithDetails> {
-    const response = await this.executeRequest<UserRewardWithDetails>(
-      this.getClient().post("/rewards/award", { userId, rewardId }),
-    );
-    if (response.error) throw response.error;
-    return response.data!;
-  }
-
-  async removeRewardFromUser(
-    userId: string,
-    rewardId: string,
-  ): Promise<boolean> {
-    const response = await this.executeRequest(
-      this.getClient().delete(
-        `/rewards/user?userId=${userId}&rewardId=${rewardId}`,
-      ),
-    );
-    if (response.error) throw response.error;
-    return response.data?.success ?? false;
   }
 
   async getUserCertificateCount(userId: string): Promise<number> {

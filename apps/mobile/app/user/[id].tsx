@@ -289,7 +289,7 @@ const User = (props: Props) => {
                 : require("@/assets/images/memoji.png")
             }
             style={styles.userImage}
-            resizeMode="cover"
+            contentFit="cover"
           />
           <Text
             style={[styles.userName, theme === "dark" && { color: "#000" }]}

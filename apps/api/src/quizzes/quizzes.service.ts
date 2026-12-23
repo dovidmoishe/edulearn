@@ -60,7 +60,9 @@ export class QuizzesService {
     return quiz;
   }
 
-  private normalizeQuizDetail<T extends PublicQuiz>(quiz: T): T & {
+  private normalizeQuizDetail<T extends PublicQuiz>(
+    quiz: T,
+  ): T & {
     coveredConcepts: string[];
   } {
     return {
@@ -416,12 +418,19 @@ export class QuizzesService {
       isCorrect: boolean;
     }[] = [];
     let correctCount = 0;
+    const answeredIndexes = new Set<number>();
     for (const a of dto.answers) {
-      if (a.questionIndex < 0 || a.questionIndex >= questions.length) {
+      if (
+        !Number.isInteger(a.questionIndex) ||
+        a.questionIndex < 0 ||
+        a.questionIndex >= questions.length ||
+        answeredIndexes.has(a.questionIndex)
+      ) {
         throw new BadRequestException(
           `Invalid questionIndex ${a.questionIndex}`,
         );
       }
+      answeredIndexes.add(a.questionIndex);
       const q = questions[a.questionIndex];
       const isCorrect =
         String(a.selectedAnswer).trim() === String(q.correctAnswer).trim();
@@ -439,16 +448,16 @@ export class QuizzesService {
         attemptCount: sql`${publicQuiz.attemptCount} + 1`,
       })
       .where(eq(publicQuiz.id, quizId));
-    const submitDto = {
+    const activityResult = await this.activityService.recordGradedQuiz({
       userId,
       title: quiz.title,
-      answers: results.map((r) => ({
+      validatedAnswers: results.map((r) => ({
         question: questions[r.questionIndex].question,
         selectedAnswer: r.selectedAnswer,
         correctAnswer: r.correctAnswer,
+        isCorrect: r.isCorrect,
       })),
-    };
-    const activityResult = await this.activityService.submitQuiz(submitDto);
+    });
 
     await db
       .update(publicQuizParticipation)

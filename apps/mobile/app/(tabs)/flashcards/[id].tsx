@@ -68,18 +68,20 @@ const StudyCard = memo(function StudyCard({
     } catch {
       // no-op
     }
-    flip.value = withTiming(flip.value ? 0 : 1, {
-      duration: 460,
-      easing: Easing.out(Easing.cubic),
-    });
+    flip.set(
+      withTiming(flip.value ? 0 : 1, {
+        duration: 460,
+        easing: Easing.out(Easing.cubic),
+      }),
+    );
   }, [flip]);
 
   const onPressIn = useCallback(() => {
-    pressed.value = withSpring(1, { damping: 18, stiffness: 220 });
+    pressed.set(withSpring(1, { damping: 18, stiffness: 220 }));
   }, [pressed]);
 
   const onPressOut = useCallback(() => {
-    pressed.value = withSpring(0, { damping: 18, stiffness: 220 });
+    pressed.set(withSpring(0, { damping: 18, stiffness: 220 }));
   }, [pressed]);
 
   const cardAnimStyle = useAnimatedStyle(() => {
@@ -253,11 +255,10 @@ const StudyCarousel = memo(function StudyCarousel({
     [activeIndex, cards],
   );
 
-  useEffect(() => {
-    setActiveIndex((current) =>
-      Math.max(0, Math.min(current, cards.length - 1)),
-    );
-  }, [cards.length]);
+  const lastCardIndex = Math.max(0, cards.length - 1);
+  if (activeIndex > lastCardIndex) {
+    setActiveIndex(lastCardIndex);
+  }
 
   const onMomentumScrollEnd = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -370,38 +371,30 @@ export default function FlashcardDeckDetailScreen() {
   );
   const deckTitle = payload?.deck.title ?? "Flashcards";
   const deckTopic = payload?.deck.topic ?? "Review this deck";
-  const [ready, setReady] = useState(Boolean(payload));
+  // The deck counts as ready once a fetch for this deck and user has settled.
+  const deckKey = deckId && userId ? `${deckId}:${userId}` : null;
+  const [loadedDeckKey, setLoadedDeckKey] = useState<string | null>(null);
+  const ready = Boolean(payload) || loadedDeckKey === deckKey;
 
   useEffect(() => {
-    if (payload) {
-      setReady(true);
-    }
-  }, [payload]);
-
-  useEffect(() => {
-    if (!deckId || !userId) return;
-    if (payload) {
-      setReady(true);
-      return;
-    }
+    if (!deckId || !userId || !deckKey || payload) return;
     let cancelled = false;
-    setReady(false);
     (async () => {
       await fetchFlashcardDeckById(deckId, userId);
-      if (!cancelled) setReady(true);
+      if (!cancelled) setLoadedDeckKey(deckKey);
     })();
     return () => {
       cancelled = true;
     };
-  }, [deckId, fetchFlashcardDeckById, payload, userId]);
+  }, [deckId, deckKey, fetchFlashcardDeckById, payload, userId]);
 
   const retry = useCallback(() => {
-    if (!deckId || !userId) return;
-    setReady(false);
+    if (!deckId || !userId || !deckKey) return;
+    setLoadedDeckKey(null);
     void fetchFlashcardDeckById(deckId, userId, { force: true }).finally(() =>
-      setReady(true),
+      setLoadedDeckKey(deckKey),
     );
-  }, [deckId, userId, fetchFlashcardDeckById]);
+  }, [deckId, deckKey, userId, fetchFlashcardDeckById]);
 
   const renderCardRow = useCallback(
     ({ item, index }: { item: Flashcard; index: number }) => (
@@ -775,7 +768,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   studyCardShadow: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     borderRadius: 22,
   },
   studyCardShadowLight: {
@@ -820,7 +813,7 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   studyFace: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     justifyContent: "space-between",
     backfaceVisibility: "hidden",
   },

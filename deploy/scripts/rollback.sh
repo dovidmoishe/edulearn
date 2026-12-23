@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Restart web, admin and api on the images that were live before the last
+# Restart the app services on the images that were live before the last
 # deploy. Database changes are not rolled back.
 set -Eeuo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"

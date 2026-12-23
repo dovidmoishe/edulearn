@@ -2,13 +2,7 @@ import { ChatProvider } from "@/contexts/ChatContext";
 import { ToastProvider } from "@/contexts/ToastContext";
 import useUserStore from "@/core/userState";
 import { useNotifications } from "@/hooks/useNotifications";
-import {
-  isAuthCallbackUrl,
-  parseDeepLinkIntent,
-  popPendingDeepLinkIntent,
-  setPendingDeepLinkIntent,
-  type DeepLinkIntent,
-} from "@/utils/deepLinks";
+import { REVENUECAT_APPLE_API_KEY } from "@/utils/purchases";
 import { supabase } from "@/utils/supabase";
 import { syncEddyXpWidgetFromUser } from "@/utils/syncEddyXpWidget";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
@@ -17,7 +11,7 @@ import { useFonts } from "expo-font";
 import { SplashScreen, Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef } from "react";
-import { AppState, Linking, Platform, StyleSheet } from "react-native";
+import { AppState, Platform, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import Purchases from "react-native-purchases";
@@ -48,16 +42,20 @@ export default function RootLayout() {
     return null;
   };
   useEffect(() => {
-    if (Platform.OS !== "ios") return;
-    Purchases.configure({
-      apiKey: process.env
-        .EXPO_PUBLIC_REVENUECAT_PROJECT_APPLE_API_KEY as string,
-    });
+    if (!REVENUECAT_APPLE_API_KEY) {
+      if (__DEV__ && Platform.OS === "ios") {
+        console.warn(
+          "EXPO_PUBLIC_REVENUECAT_PROJECT_APPLE_API_KEY is not set; in-app purchases are disabled.",
+        );
+      }
+      return;
+    }
+    Purchases.configure({ apiKey: REVENUECAT_APPLE_API_KEY });
     Purchases.setLogLevel(Purchases.LOG_LEVEL.ERROR);
   }, []);
 
   useEffect(() => {
-    if (Platform.OS !== "ios") return;
+    if (!REVENUECAT_APPLE_API_KEY) return;
     const identifyUser = async () => {
       if (user?.id) {
         if (revenueCatUserIdRef.current === user.id) {
@@ -115,162 +113,20 @@ export default function RootLayout() {
       ) {
         void useUserStore.getState().setUserAsync();
       }
+      // The session ended outside the app's own logout (an expired refresh
+      // token or a sign-out from the API client): clear state and leave.
+      if (event === "SIGNED_OUT" && useUserStore.getState().user) {
+        void useUserStore
+          .getState()
+          .logout()
+          .then(() => {
+            if (router.canDismiss()) router.dismissAll();
+            router.replace("/onboarding");
+          });
+      }
     });
     return () => subscription.unsubscribe();
   }, []);
-
-  useEffect(() => {
-    const navigateFromIntent = (intent: DeepLinkIntent) => {
-      if (intent.type === "publicQuiz") {
-        router.push({
-          pathname: "/(tabs)/quizzes/[id]",
-          params: { id: intent.quizId },
-        } as any);
-        return;
-      }
-
-      if (intent.type === "communityInvite") {
-        router.push({
-          pathname: "/joinCommunity",
-          params: { inviteCode: intent.inviteCode, autoJoin: "1" },
-        } as any);
-        return;
-      }
-
-      if (intent.type === "referral") {
-        router.push({
-          pathname: "/auth",
-          params: { signUp: "1", referralCode: intent.referralCode },
-        } as any);
-        return;
-      }
-
-      if (intent.type === "chatQuiz") {
-        router.push({
-          pathname: "/quiz",
-          params: { chatId: intent.chatId },
-        } as any);
-      }
-    };
-
-    const handleDeepLink = async (url: string) => {
-      if (isAuthCallbackUrl(url)) {
-        await new Promise((resolve) => setTimeout(resolve, 500));
-
-        const {
-          data: { session },
-          error,
-        } = await supabase.auth.getSession();
-
-        if (error) {
-          return;
-        }
-
-        if (session && session.user.app_metadata?.provider === "google") {
-          const API_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
-
-          try {
-            const response = await fetch(`${API_URL}auth/oauth/callback`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                supabaseUserId: session.user.id,
-                email: session.user.email,
-                name: session.user.user_metadata?.full_name || "",
-                provider: "google",
-                providerId: session.user.id,
-              }),
-            });
-
-            if (!response.ok) {
-              throw new Error("OAuth callback failed");
-            }
-
-            const { isNewUser, needsUsername } = await response.json();
-
-            if (needsUsername) {
-              router.push("/auth/setupUsername" as any);
-            } else {
-              router.push("/(tabs)");
-            }
-          } catch (err) {}
-        }
-        return;
-      }
-
-      const intent = parseDeepLinkIntent(url);
-      if (!intent) return;
-
-      const activeUserId = useUserStore.getState().user?.id;
-      if (!activeUserId) {
-        await setPendingDeepLinkIntent(intent);
-        if (intent.type === "referral") {
-          router.push({
-            pathname: "/auth",
-            params: { signUp: "1", referralCode: intent.referralCode },
-          } as any);
-        } else {
-          router.push({ pathname: "/auth", params: { signUp: "1" } } as any);
-        }
-        return;
-      }
-
-      navigateFromIntent(intent);
-    };
-
-    const subscription = Linking.addEventListener("url", ({ url }) => {
-      handleDeepLink(url);
-    });
-
-    Linking.getInitialURL().then((url) => {
-      if (url) {
-        handleDeepLink(url);
-      }
-    });
-
-    return () => {
-      subscription.remove();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!user?.id) return;
-    let cancelled = false;
-
-    const resumePendingIntent = async () => {
-      const intent = await popPendingDeepLinkIntent();
-      if (!intent || cancelled) return;
-
-      if (intent.type === "publicQuiz") {
-        router.push({
-          pathname: "/(tabs)/quizzes/[id]",
-          params: { id: intent.quizId },
-        } as any);
-        return;
-      }
-
-      if (intent.type === "communityInvite") {
-        router.push({
-          pathname: "/joinCommunity",
-          params: { inviteCode: intent.inviteCode, autoJoin: "1" },
-        } as any);
-        return;
-      }
-
-      if (intent.type === "chatQuiz") {
-        router.push({
-          pathname: "/quiz",
-          params: { chatId: intent.chatId },
-        } as any);
-      }
-    };
-
-    void resumePendingIntent();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id]);
 
   if (!fontsLoaded) {
     return null;
@@ -324,6 +180,13 @@ export default function RootLayout() {
                     headerShown: false,
                     animation: "fade",
                     gestureEnabled: false,
+                  }}
+                />
+                <Stack.Screen
+                  name="auth/seeker"
+                  options={{
+                    headerShown: false,
+                    animation: "slide_from_right",
                   }}
                 />
                 <Stack.Screen

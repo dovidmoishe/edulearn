@@ -44,7 +44,7 @@ import {
 } from '../../lib/db/schema';
 import { signUpDetails, OAuthUserData, OAuthCallbackResult } from 'types/auth';
 import { generateReferralCode } from 'lib/constants';
-import { UUID } from 'crypto';
+import { randomBytes, UUID } from 'crypto';
 import { ActivityService } from 'src/activity/activity.service';
 import { WalletService } from 'src/wallet/wallet.service';
 import { RewardsService } from 'src/rewards/rewards.service';
@@ -692,41 +692,6 @@ export class AuthService {
     return { profilePictureURL: url };
   }
 
-  async updateUserAddress(email: string, address: string) {
-    try {
-      return await db
-        .update(user)
-        .set({ address })
-        .where(eq(user.email, email));
-    } catch (error) {
-      console.error('Failed to update user address');
-      throw error;
-    }
-  }
-
-  async incrementReferralCount(referralCode: string) {
-    try {
-      const result = await db
-        .select()
-        .from(user)
-        .where(eq(user.referralCode, referralCode));
-
-      if (!result[0]) return;
-
-      const currentReferralCount = result[0].referralCount || 0;
-
-      await db
-        .update(user)
-        .set({ referralCount: currentReferralCount + 1 })
-        .where(eq(user.referralCode, referralCode));
-
-      return result[0].name;
-    } catch (error) {
-      console.error('Failed to increment referral count');
-      throw error;
-    }
-  }
-
   async deductUserCredits(
     userId: string,
     amount: number = 0.5,
@@ -756,17 +721,20 @@ export class AuthService {
     }
   }
 
-  async getAllUsersAndXP() {
+  async getAllUsersAndXP({ includeEmail = false } = {}) {
     try {
-      const users = await db.select().from(user).orderBy(desc(user.xp));
-      return users.map((u) => ({
-        id: u.id,
-        name: u.name,
-        xp: u.xp,
-        email: u.email,
-        level: u.level,
-        profilePictureURL: u.profilePictureURL,
-      }));
+      const users = await db
+        .select({
+          id: user.id,
+          name: user.name,
+          xp: user.xp,
+          ...(includeEmail ? { email: user.email } : {}),
+          level: user.level,
+          profilePictureURL: user.profilePictureURL,
+        })
+        .from(user)
+        .orderBy(desc(user.xp));
+      return users;
     } catch (error) {
       console.error('Failed to get all users from database');
       throw error;
@@ -1065,6 +1033,7 @@ export class AuthService {
   async searchUsersByUsername(
     usernameQuery: string,
     limit: number = 10,
+    { includeEmail = false } = {},
   ): Promise<Partial<User>[]> {
     try {
       const results = await db
@@ -1072,7 +1041,7 @@ export class AuthService {
           id: user.id,
           username: user.username,
           name: user.name,
-          email: user.email,
+          ...(includeEmail ? { email: user.email } : {}),
           verified: user.verified,
           level: user.level,
           xp: user.xp,
@@ -1467,6 +1436,65 @@ export class AuthService {
       rethrowUsernameConflict(error);
       throw error;
     }
+  }
+
+  async getSeekerUser(address: string): Promise<User | null> {
+    const [existing] = await db
+      .select()
+      .from(user)
+      .where(
+        and(
+          eq(user.oauthProvider, 'seeker'),
+          eq(user.oauthProviderId, address),
+        ),
+      )
+      .limit(1);
+    return existing ?? null;
+  }
+
+  async recordSeekerLogin(userId: string): Promise<void> {
+    await db
+      .update(user)
+      .set({ lastLoggedIn: new Date() })
+      .where(eq(user.id, userId));
+    this.remindersService
+      .enqueueEvaluation(userId, 'login')
+      .catch(() => undefined);
+  }
+
+  /**
+   * Registers a Seeker wallet as a user. The account gets its own custodial
+   * wallet like every other user, a placeholder username to replace during
+   * onboarding, and no email: its address is a placeholder that never
+   * receives mail.
+   */
+  async createSeekerUser(data: {
+    id: string;
+    email: string;
+    address: string;
+  }): Promise<User> {
+    const userWallet = await this.walletService.genereteWallet();
+    const suffix = randomBytes(4).toString('hex');
+    const shortAddress = `${data.address.slice(0, 4)}…${data.address.slice(-4)}`;
+
+    const [createdUser] = await db
+      .insert(user)
+      .values({
+        id: data.id as UUID,
+        name: `Seeker ${shortAddress}`,
+        email: data.email,
+        username: `seeker_${suffix}`,
+        referralCode: generateReferralCode(),
+        address: userWallet.publicKey,
+        encryptedPrivateKey: userWallet.encryptedSecret,
+        oauthProvider: 'seeker',
+        oauthProviderId: data.address,
+        hasCompletedProfile: false,
+        emailSubscribed: false,
+      })
+      .returning();
+
+    return createdUser;
   }
 
   async updateUsername(userId: string, username: string): Promise<User | null> {

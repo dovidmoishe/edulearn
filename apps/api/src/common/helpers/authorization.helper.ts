@@ -23,10 +23,6 @@ export async function verifyUserAuthorization(
     throw new UnauthorizedException('Authentication required');
   }
 
-  if (authenticatedUser.role === 'reviewer') {
-    return;
-  }
-
   if (authenticatedUser.role === 'marketplace') {
     return;
   }
@@ -55,10 +51,7 @@ export async function getDatabaseUserId(
     throw new UnauthorizedException('Authentication required');
   }
 
-  if (
-    authenticatedUser.role === 'reviewer' ||
-    authenticatedUser.role === 'marketplace'
-  ) {
+  if (authenticatedUser.role === 'marketplace') {
     throw new UnauthorizedException(
       'This operation is not available for system users',
     );
@@ -72,10 +65,7 @@ export async function verifyUserEmail(authenticatedUser: any): Promise<string> {
     throw new UnauthorizedException('Authentication required');
   }
 
-  if (
-    authenticatedUser.role === 'reviewer' ||
-    authenticatedUser.role === 'marketplace'
-  ) {
+  if (authenticatedUser.role === 'marketplace') {
     return authenticatedUser.email;
   }
 
@@ -95,10 +85,7 @@ export async function verifyUserViewAuthorization(
     throw new UnauthorizedException('Authentication required');
   }
 
-  if (
-    authenticatedUser.role === 'reviewer' ||
-    authenticatedUser.role === 'marketplace'
-  ) {
+  if (authenticatedUser.role === 'marketplace') {
     return;
   }
 
@@ -123,10 +110,7 @@ export async function verifyChatAccess(
     throw new UnauthorizedException('Authentication required');
   }
 
-  if (
-    authenticatedUser.role === 'reviewer' ||
-    authenticatedUser.role === 'marketplace'
-  ) {
+  if (authenticatedUser.role === 'marketplace') {
     return;
   }
 

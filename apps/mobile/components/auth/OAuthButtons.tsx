@@ -14,8 +14,13 @@ import { supabase } from "@/utils/supabase";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
+import { enterApp } from "@/utils/navigation";
+import { useSeekerAvailable } from "@/hooks/useSeekerAvailable";
+import { getSeekerConnectButton } from "@/utils/seeker";
 
 WebBrowser.maybeCompleteAuthSession();
+
+const SeekerConnectButton = getSeekerConnectButton();
 
 interface OAuthButtonsProps {
   onLoadingChange?: (loading: boolean) => void;
@@ -24,27 +29,27 @@ interface OAuthButtonsProps {
 export default function OAuthButtons({ onLoadingChange }: OAuthButtonsProps) {
   const [loading, setLoading] = useState<"google" | "apple" | null>(null);
   const theme = useUserStore((state) => state.theme);
+  const seekerAvailable = useSeekerAvailable();
 
-  const handleOAuthCallback = async (
-    supabaseUser: any,
-    provider: "google" | "apple",
-    providerId: string,
-  ) => {
+  const handleOAuthCallback = async (supabaseUser: any) => {
     const API_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 
     try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      // The API takes the account's identity from this token.
       const response = await fetch(`${API_URL}/auth/oauth/callback`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session?.access_token ?? ""}`,
+        },
         body: JSON.stringify({
-          supabaseUserId: supabaseUser.id,
-          email: supabaseUser.email,
           name:
             supabaseUser.user_metadata?.full_name ||
             supabaseUser.user_metadata?.name ||
             "",
-          provider: provider,
-          providerId: providerId,
         }),
       });
 
@@ -56,10 +61,10 @@ export default function OAuthButtons({ onLoadingChange }: OAuthButtonsProps) {
       const { isNewUser, needsUsername } = await response.json();
 
       if (needsUsername) {
-        router.push("/auth/setupUsername" as any);
+        router.replace("/auth/setupUsername" as any);
       } else {
         await useUserStore.getState().setUserAsync();
-        router.push("/(tabs)");
+        enterApp();
       }
     } catch (error) {
       Alert.alert(
@@ -93,9 +98,15 @@ export default function OAuthButtons({ onLoadingChange }: OAuthButtonsProps) {
         );
 
         if (result.type === "success" && result.url) {
+          // Supabase's implicit flow returns tokens in the URL fragment;
+          // fall back to the query string for older redirects.
           const url = new URL(result.url);
-          const accessToken = url.searchParams.get("access_token");
-          const refreshToken = url.searchParams.get("refresh_token");
+          const params = new URLSearchParams(url.hash.replace(/^#/, ""));
+          const accessToken =
+            params.get("access_token") ?? url.searchParams.get("access_token");
+          const refreshToken =
+            params.get("refresh_token") ??
+            url.searchParams.get("refresh_token");
 
           if (accessToken) {
             const { data: sessionData, error: sessionError } =
@@ -109,11 +120,7 @@ export default function OAuthButtons({ onLoadingChange }: OAuthButtonsProps) {
             }
 
             if (sessionData?.user) {
-              await handleOAuthCallback(
-                sessionData.user,
-                "google",
-                sessionData.user.id,
-              );
+              await handleOAuthCallback(sessionData.user);
             }
           }
         }
@@ -180,6 +187,15 @@ export default function OAuthButtons({ onLoadingChange }: OAuthButtonsProps) {
 
   return (
     <View style={styles.container}>
+      {seekerAvailable && SeekerConnectButton ? (
+        <SeekerConnectButton
+          style={styles.seekerButton}
+          variant="sign-in"
+          theme={theme === "dark" ? "dark" : "light"}
+          enabled={loading === null}
+          onPress={() => router.push("/auth/seeker")}
+        />
+      ) : null}
       <TouchableOpacity
         style={[
           styles.button,
@@ -266,6 +282,11 @@ const styles = StyleSheet.create({
   },
   buttonTextDark: {
     color: "#E0E0E0",
+  },
+  // The native button cannot measure itself, so it needs an explicit size.
+  seekerButton: {
+    width: "100%",
+    height: 56,
   },
   appleButton: {
     width: "100%",

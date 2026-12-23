@@ -445,6 +445,17 @@ export class CommunityService {
     return request || null;
   }
 
+  async getJoinRequestById(
+    requestId: string,
+  ): Promise<CommunityJoinRequest | null> {
+    const [request] = await db
+      .select()
+      .from(community_join_request)
+      .where(eq(community_join_request.id, requestId))
+      .limit(1);
+    return request || null;
+  }
+
   async updateJoinRequestStatus(
     requestId: string,
     status: 'approved' | 'rejected',

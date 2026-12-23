@@ -30,7 +30,7 @@ export function HomeHeader({ userName, profileImageUrl }: HomeHeaderProps) {
               : require("@/assets/images/memoji.png")
           }
           style={{ width: 40, height: 40, borderRadius: 20 }}
-          resizeMode="cover"
+          contentFit="cover"
         />
         <View style={{ flexDirection: "column" }}>
           <Text style={[styles.greeting, { color: colors.textPrimary }]}>

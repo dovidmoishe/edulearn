@@ -1,6 +1,5 @@
 import { BaseService } from "./base.service";
 import type {
-  CreateActivityRequest,
   ListActivitiesQuery,
   PaginatedActivitiesResponse,
   SubmitQuizRequest,
@@ -9,14 +8,6 @@ import type {
 } from "@/types/activity.types";
 
 export class ActivityService extends BaseService {
-  async createActivity(data: CreateActivityRequest) {
-    const response = await this.executeRequest(
-      this.getClient().post("/activity", data),
-    );
-    if (response.error) throw response.error;
-    return response.data;
-  }
-
   async submitQuiz(data: SubmitQuizRequest) {
     const response = await this.executeRequest<SubmitQuizResponse>(
       this.getClient().post("/activity/submit-quiz", data),

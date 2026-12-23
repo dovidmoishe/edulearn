@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import * as jwt from 'jsonwebtoken';
+import { resolveAccountId, type AuthTokenPayload } from './resolve-user-id';
 import db from '../../../drizzle';
 import { user } from '../../../lib/db/schema';
 import { eq } from 'drizzle-orm';
@@ -22,16 +23,6 @@ export class FlexibleAuthGuard implements CanActivate {
     const marketplaceApiKey = request.headers['x-marketplace-key'] as string;
     if (marketplaceApiKey) {
       return await this.validateMarketplaceApiKey(marketplaceApiKey, request);
-    }
-
-    const reviewerApiKey = request.headers['x-reviewer-key'] as string;
-    if (reviewerApiKey && reviewerApiKey === process.env.REVIEWER_API_KEY) {
-      request['user'] = {
-        email: 'playreview@edulearn.com',
-        role: 'reviewer',
-        sub: 'reviewer-user',
-      };
-      return true;
     }
 
     return await this.validateJwtToken(request);
@@ -112,6 +103,7 @@ export class FlexibleAuthGuard implements CanActivate {
       );
     }
 
+    let payload: AuthTokenPayload;
     try {
       const jwtSecret = process.env.SUPABASE_JWT_SECRET;
       if (!jwtSecret) {
@@ -121,14 +113,22 @@ export class FlexibleAuthGuard implements CanActivate {
         throw new UnauthorizedException('JWT authentication is misconfigured');
       }
 
-      const payload = jwt.verify(token, jwtSecret);
-      request['user'] = payload;
-
-      return true;
+      payload = jwt.verify(token, jwtSecret) as AuthTokenPayload;
     } catch (error) {
       console.error('JWT validation error:', error.message);
       throw new UnauthorizedException('Invalid authentication token');
     }
+
+    // The public anon key is signed with the same secret but names no user.
+    if (typeof payload?.sub !== 'string' || !payload.sub) {
+      throw new UnauthorizedException('Invalid authentication token');
+    }
+
+    // Outside the try: a database error is a server error, not a bad token,
+    // and must not make the app sign the user out.
+    await resolveAccountId(payload);
+    request['user'] = payload;
+    return true;
   }
 
   private extractTokenFromHeader(request: FastifyRequest): string | undefined {

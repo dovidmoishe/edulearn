@@ -16,6 +16,7 @@ import React, {
   useState,
 } from "react";
 import {
+  type ColorValue,
   Keyboard,
   Platform,
   StyleSheet,
@@ -42,10 +43,12 @@ const BouncyTabBarButtonBase = React.forwardRef<any, any>(
     }));
 
     const runBounce = () => {
-      scale.value = withSequence(
-        withTiming(0.88, { duration: 100, easing: Easing.out(Easing.quad) }),
-        withTiming(1.06, { duration: 150, easing: Easing.out(Easing.quad) }),
-        withTiming(1, { duration: 250, easing: Easing.out(Easing.back(1.2)) }),
+      scale.set(
+        withSequence(
+          withTiming(0.88, { duration: 100, easing: Easing.out(Easing.quad) }),
+          withTiming(1.06, { duration: 150, easing: Easing.out(Easing.quad) }),
+          withTiming(1, { duration: 250, easing: Easing.out(Easing.back(1.2)) }),
+        ),
       );
     };
 
@@ -79,7 +82,7 @@ const AnimatedTabIcon = React.memo(function AnimatedTabIcon({
   style,
 }: {
   source: any;
-  color: string;
+  color: ColorValue;
   focused: boolean;
   style?: any;
 }) {
@@ -226,7 +229,7 @@ const TabLayout = () => {
         color,
         focused,
       }: {
-        color: string;
+        color: ColorValue;
         focused: boolean;
       }) => (
         <AnimatedTabIcon
@@ -247,7 +250,7 @@ const TabLayout = () => {
         color,
         focused,
       }: {
-        color: string;
+        color: ColorValue;
         focused: boolean;
       }) => (
         <AnimatedTabIcon
@@ -278,7 +281,7 @@ const TabLayout = () => {
         color,
         focused,
       }: {
-        color: string;
+        color: ColorValue;
         focused: boolean;
       }) => (
         <AnimatedTabIcon
@@ -299,7 +302,7 @@ const TabLayout = () => {
         color,
         focused,
       }: {
-        color: string;
+        color: ColorValue;
         focused: boolean;
       }) => (
         <AnimatedTabIcon

@@ -14,10 +14,9 @@ const httpClient = axios.create({
 httpClient.interceptors.request.use(
   async (config) => {
     
+    // Sign-up and feedback need the session: the API takes the user from it.
     const unauthenticatedEndpoints = [
-      '/auth/signup',
       '/resend/unsubscribe',
-      '/feedback',
     ];
     const isUnauthenticatedEndpoint = unauthenticatedEndpoints.some(endpoint => 
       config.url?.includes(endpoint)

@@ -4,10 +4,16 @@ export default {
     name: "EduLearn",
     displayName: "EduLearn",
     slug: "edulearn",
-    version: "2.5.0",
+    version: "2.6.0",
     owner: "edulearn",
     scheme: "edulearnv2",
     newArchEnabled: true,
+    // Over-the-air updates only reach builds of the same app version, so an
+    // update can never load native code the binary does not have.
+    runtimeVersion: { policy: "appVersion" },
+    updates: {
+      url: "https://u.expo.dev/139b580b-67d2-4458-b709-7c9575f0d7a1",
+    },
     userInterfaceStyle: "automatic",
     icon: "./assets/images/mainlogo.png",
     android: {
@@ -90,6 +96,8 @@ export default {
         },
       ],
       "expo-image",
+      "expo-video",
+      "expo-status-bar",
       "expo-sharing",
       "expo-asset",
       "expo-build-properties",
@@ -107,7 +115,6 @@ export default {
           iosDisplayInForeground: true,
         },
       ],
-      "expo-quick-actions",
       [
         "expo-widgets",
         {

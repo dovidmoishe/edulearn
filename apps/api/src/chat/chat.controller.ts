@@ -111,13 +111,21 @@ export class ChatController {
     }
 
     const chatId = saveMessagesDto.messages[0].chatId;
+    if (saveMessagesDto.messages.some((m) => m.chatId !== chatId)) {
+      throw new BadRequestException('All messages must belong to one chat');
+    }
     const chat = await this.chatService.getChatById(chatId);
 
     if (!chat) {
       throw new NotFoundException(`Chat with id ${chatId} not found`);
     }
 
-    await verifyChatAccess(req.user, chat, 'save messages to this chat');
+    // Only the owner writes to a chat, even a public one.
+    await verifyUserAuthorization(
+      req.user,
+      chat.userId,
+      'saving messages to this chat',
+    );
 
     return await this.chatService.saveMessages(saveMessagesDto);
   }
@@ -193,7 +201,11 @@ export class ChatController {
       throw new NotFoundException(`Chat with id ${chatId} not found`);
     }
 
-    await verifyChatAccess(req.user, chat, 'delete messages in this chat');
+    await verifyUserAuthorization(
+      req.user,
+      chat.userId,
+      'deleting messages in this chat',
+    );
 
     return await this.chatService.deleteMessagesInChat(chatId);
   }

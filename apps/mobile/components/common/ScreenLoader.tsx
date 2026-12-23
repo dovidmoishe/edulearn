@@ -4,8 +4,6 @@ import React from "react";
 import { Modal, StyleSheet, Text, View } from "react-native";
 import LoadingSpinner from "./LoadingSpinner";
 
-const MAIN_LOGO_URI = "https://www.edulearn.fun/mainlogo.png";
-
 type ScreenLoaderProps = {
   visible: boolean;
   message?: string;
@@ -31,10 +29,9 @@ export default function ScreenLoader({ visible, message }: ScreenLoaderProps) {
               style={styles.spinner}
             />
             <Image
-              source={{ uri: MAIN_LOGO_URI }}
+              source={require("@/assets/images/mainlogo.png")}
               style={styles.logo}
               contentFit="contain"
-              cachePolicy="memory-disk"
             />
           </View>
           {message ? (

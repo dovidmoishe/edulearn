@@ -14,6 +14,8 @@ import {
 } from './prompts/quiz-system-prompt';
 import { GeminiClientService } from './gemini-client.service';
 import { startSentrySpan } from 'src/observability/sentry';
+import { saveQuizAnswerKey } from 'src/activity/quiz-answer-key';
+import type { RedisClientType } from 'redis';
 import {
   buildQuizMetadataFromQuestions,
   formatQuizHistoryForPrompt,
@@ -42,6 +44,7 @@ export class QuizGenerationService {
     private readonly chatService: ChatService,
     @Inject(forwardRef(() => AuthService))
     private readonly authService: AuthService,
+    @Inject('REDIS') private readonly redis: RedisClientType,
   ) {}
 
   private async checkUserCredits(userId: string): Promise<number> {
@@ -496,6 +499,8 @@ export class QuizGenerationService {
       if (!diversity.ok) {
         throw new Error(`Generated quiz is too repetitive. ${diversity.feedback}`);
       }
+
+      await saveQuizAnswerKey(this.redis, userId, chatId, quizQuestions);
 
       try {
         const newTestLimit = (chat.testLimit || 0) - 1;
