@@ -132,8 +132,9 @@ jobs:
       - name: Validate the Caddy site block
         if: ${{ !cancelled() }}
         run: |
-          # The version the shared proxy on the VPS runs.
-          docker run --rm -v "$PWD/infra/caddy/edulearn.caddy:/etc/caddy/Caddyfile:ro" \
+          # The Caddy version the proxy on the server runs; BIND_ADDR is filled in
+          # by caddy-site.sh.
+          docker run --rm -e BIND_ADDR=127.0.0.1 -v "$PWD/infra/caddy/edulearn.caddy:/etc/caddy/Caddyfile:ro" \
             caddy:2.10.2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Lint the workflow files
         if: ${{ !cancelled() }}
