@@ -1,26 +1,41 @@
 #!/usr/bin/env bash
-# One-time, idempotent setup of the edulearn tenant on a host that another
-# project (Oren) already runs on. Run as root from a checkout of this repo:
+# One-time, idempotent setup of edulearn on a host where a reverse proxy
+# (Caddy in a Docker container) already serves the public ports. Run as root
+# from a checkout of this repo:
 #
-#   sudo bash deploy/scripts/host-setup.sh
+#   sudo bash infra/scripts/host-setup.sh
 #
 # It creates an unprivileged `edulearn` user (no docker, sudo or other
 # groups) with its own rootless Docker daemon, caps the user's memory, CPU and
-# tasks, restricts its outbound connections (deploy/host/edulearn-egress.sh),
-# and lets only the shared Caddy container's network reach edulearn's ports.
-# It does not touch the shared Caddy configuration; see deploy/README.md.
+# tasks, restricts its outbound connections (infra/host/edulearn-egress.sh),
+# and lets only the proxy container's network reach edulearn's ports.
+# It does not touch the proxy's configuration; see infra/README.md.
 #
-# Settings (environment):
+# Settings come from the environment or from /etc/edulearn/host.env
+# (KEY=value lines, outside the repository; EDULEARN_HOST_ENV overrides the
+# path). The environment wins.
+#   PROXY_NETWORK    required: Docker network of the proxy container
 #   EDULEARN_USER    default edulearn
-#   PROXY_NETWORK    Docker network of the shared Caddy (default oren_oren)
 #   EDULEARN_PORTS   host ports edulearn publishes (default 38000:38002)
 set -Eeuo pipefail
 
 [[ $EUID -eq 0 ]] || { echo "run as root" >&2; exit 1; }
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-user="${EDULEARN_USER:-edulearn}"
-proxy_network="${PROXY_NETWORK:-oren_oren}"
-ports="${EDULEARN_PORTS:-38000:38002}"
+host_env="${EDULEARN_HOST_ENV:-/etc/edulearn/host.env}"
+# setting NAME: $NAME from the environment, else the last NAME= line in host.env.
+setting() {
+  if [[ -n "${!1:-}" ]]; then
+    printf '%s' "${!1}"
+  elif [[ -r "$host_env" ]]; then
+    sed -nE "s/^$1=//p" "$host_env" | tail -1 | sed -E "s/^\"(.*)\"$/\1/; s/^'(.*)'$/\1/"
+  fi
+}
+user="$(setting EDULEARN_USER)"
+user="${user:-edulearn}"
+proxy_network="$(setting PROXY_NETWORK)"
+[[ -n "$proxy_network" ]] || { echo "set PROXY_NETWORK (the proxy container's Docker network) in the environment or in $host_env" >&2; exit 1; }
+ports="$(setting EDULEARN_PORTS)"
+ports="${ports:-38000:38002}"
 log() { printf '==> %s\n' "$*"; }
 
 log "user $user"
@@ -56,7 +71,7 @@ bridge="br-$(docker network inspect "$proxy_network" -f '{{.Id}}' | cut -c1-12)"
 grep -q "inet $gateway/" <<<"$(ip -4 addr show dev "$bridge")" || { echo "$bridge does not hold $gateway" >&2; exit 1; }
 install -d -m 0755 /etc/edulearn
 cat > /etc/edulearn/network.env <<EOF
-# Written by deploy/scripts/host-setup.sh. edulearn publishes its ports only
+# Written by infra/scripts/host-setup.sh. edulearn publishes its ports only
 # on this address, which only the $proxy_network containers can reach.
 BIND_ADDR=$gateway
 PROXY_SUBNET=$subnet

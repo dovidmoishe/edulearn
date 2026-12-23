@@ -1,4 +1,4 @@
-# Dockerfile lint settings, used by the `deploy config` CI job.
+# Dockerfile lint settings, used by the `infra config` CI job.
 ignored:
   # Pinning apt package versions breaks builds once Debian drops the old
   # version from its mirrors. The base image tag already fixes the release.

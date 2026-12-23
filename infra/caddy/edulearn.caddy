@@ -1,7 +1,8 @@
-# edulearn.fun: a separate tenant served by this Caddy. Source of truth:
-# deploy/caddy/edulearn.caddy in the edulearn repository.
+# edulearn.fun site block for the host's reverse proxy (Caddy). Source of
+# truth: infra/caddy/edulearn.caddy in the edulearn repository; install it
+# with infra/scripts/caddy-site.sh, which fills in the BIND_ADDR placeholder.
 # Upstreams are ports the edulearn user's rootless Docker publishes only on
-# the oren_oren gateway (172.18.0.1); ufw lets only that network reach them.
+# the proxy network's gateway address; ufw lets only that network reach them.
 # Self-contained: it uses no snippet from the surrounding Caddyfile.
 www.edulearn.fun {
 	redir https://edulearn.fun{uri} 308
@@ -23,7 +24,7 @@ edulearn.fun {
 	}
 	# Next.js trusts this internal header (CVE-2025-29927); no client may send it.
 	request_header -X-Middleware-Subrequest
-	reverse_proxy 172.18.0.1:38000
+	reverse_proxy {$BIND_ADDR}:38000
 }
 
 # API, also used by the mobile app. mobile.edulearn.fun serves deep links from
@@ -42,5 +43,5 @@ api.edulearn.fun, mobile.edulearn.fun {
 		-Server
 		-X-Powered-By
 	}
-	reverse_proxy 172.18.0.1:38001
+	reverse_proxy {$BIND_ADDR}:38001
 }

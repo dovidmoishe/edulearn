@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # Build from the repository root:
-#   docker build -f apps/web/Dockerfile --secret id=app_env,src=deploy/env/web.env .
+#   docker build -f apps/web/Dockerfile --secret id=app_env,src=infra/env/web.env .
 # The env file is mounted only during `next build` (NEXT_PUBLIC_* values are
 # compiled into the bundle) and never stored in an image layer.
 

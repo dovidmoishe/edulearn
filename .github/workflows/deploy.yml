@@ -5,10 +5,10 @@ name: deploy
 # Refuses to deploy a commit whose `ci-ok` check has not passed.
 #
 # The key may log in only as `edulearn`, and only to run
-# deploy/scripts/ci-deploy.sh, which accepts nothing but a commit SHA. In
+# infra/scripts/ci-deploy.sh, which accepts nothing but a commit SHA. In
 # ~edulearn/.ssh/authorized_keys:
-#   restrict,command="/home/edulearn/edulearn/deploy/scripts/ci-deploy.sh" ssh-ed25519 AAAA... github-actions
-# Never give this workflow a key for root, `deploy` or any other user.
+#   restrict,command="/home/edulearn/edulearn/infra/scripts/ci-deploy.sh" ssh-ed25519 AAAA... github-actions
+# Never give this workflow a key for root or any other user.
 #
 # Repository (production environment) secrets:
 #   DEPLOY_HOST         VPS hostname or IP

@@ -100,15 +100,15 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
-  # Everything under deploy/ plus the Dockerfiles and workflow files.
-  deploy-config:
-    name: deploy config
+  # Everything under infra/ plus the Dockerfiles and workflow files.
+  infra-config:
+    name: infra config
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Shellcheck the deploy scripts
-        working-directory: deploy/scripts
+      - name: Shellcheck the infra scripts
+        working-directory: infra/scripts
         run: shellcheck -x ./*.sh
       - name: Lint the Dockerfiles
         if: ${{ !cancelled() }}
@@ -119,21 +119,22 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           # The examples leave secrets blank; compose requires some of them.
-          for f in deploy/.env.example deploy/env/*.env.example; do
+          for f in infra/.env.example infra/env/*.env.example; do
             sed -E 's/^([A-Z0-9_]+)=$/\1=ci-placeholder/' "$f" > "${f%.example}"
           done
           # deploy.sh reads BIND_ADDR from /etc/edulearn/network.env on the VPS.
           export BIND_ADDR=127.0.0.1
-          docker compose --project-directory deploy -f deploy/compose.yaml config --quiet
-          docker compose --project-directory deploy -f deploy/compose.yaml --profile tools config --quiet
+          docker compose --project-directory infra -f infra/compose.yaml config --quiet
+          docker compose --project-directory infra -f infra/compose.yaml --profile tools config --quiet
           # Never publish on every interface.
-          ! docker compose --project-directory deploy -f deploy/compose.yaml config --format json \
+          ! docker compose --project-directory infra -f infra/compose.yaml config --format json \
             | jq -e '[.services[].ports[]? | select((.host_ip // "") == "" or .host_ip == "0.0.0.0")] | length > 0'
       - name: Validate the Caddy site block
         if: ${{ !cancelled() }}
         run: |
-          # The version the shared proxy on the VPS runs.
-          docker run --rm -v "$PWD/deploy/caddy/edulearn.caddy:/etc/caddy/Caddyfile:ro" \
+          # The Caddy version the proxy on the server runs; BIND_ADDR is filled in
+          # by caddy-site.sh.
+          docker run --rm -e BIND_ADDR=127.0.0.1 -v "$PWD/infra/caddy/edulearn.caddy:/etc/caddy/Caddyfile:ro" \
             caddy:2.10.2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Lint the workflow files
         if: ${{ !cancelled() }}
@@ -176,7 +177,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [apps, docker, deploy-config, commits]
+    needs: [apps, docker, infra-config, commits]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

@@ -2,7 +2,7 @@
 # Forced command for the GitHub Actions deploy key. In
 # ~edulearn/.ssh/authorized_keys the key is limited to this script:
 #
-#   restrict,command="/home/edulearn/edulearn/deploy/scripts/ci-deploy.sh" ssh-ed25519 AAAA... github-actions
+#   restrict,command="/home/edulearn/edulearn/infra/scripts/ci-deploy.sh" ssh-ed25519 AAAA... github-actions
 #
 # The key can then do nothing but deploy one full commit SHA, as edulearn.
 # It never reaches root or another user.

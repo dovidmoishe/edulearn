@@ -5,13 +5,13 @@
 #
 # Every process of a rootless Docker daemon, including slirp4netns, which
 # carries all container traffic, opens its sockets on the host as the
-# edulearn user. Without these rules edulearn could connect straight to the
-# other tenant's container IPs on the host bridges (databases, internal APIs)
-# and to anything listening on loopback.
+# edulearn user. Without these rules edulearn could connect straight to other
+# containers' IPs on the host bridges (databases, internal APIs) and to
+# anything listening on loopback.
 #
 # Allowed: replies on connections made to edulearn, DNS through
 # systemd-resolved, and the public sites on this host's ports 80 and 443
-# (through the shared Caddy, like any internet client). Every other local or
+# (through the host's reverse proxy, like any internet client). Every other local or
 # private destination is rejected. Everything else on the internet is allowed.
 set -Eeuo pipefail
 [[ $EUID -eq 0 ]] || { echo "run as root" >&2; exit 1; }

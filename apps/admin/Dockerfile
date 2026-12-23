@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # Build from the repository root:
-#   docker build -f apps/admin/Dockerfile --secret id=app_env,src=deploy/env/admin.env .
+#   docker build -f apps/admin/Dockerfile --secret id=app_env,src=infra/env/admin.env .
 # Admin needs SESSION_SECRET and its other settings during `next build`; the
 # env file is mounted only for that step and never stored in an image layer.
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Run one API package script against the VPS database, e.g.
 #
-#   deploy/scripts/api-task.sh migrate:legacy     apply SQL migrations
-#   deploy/scripts/api-task.sh seed:rewards
-#   deploy/scripts/api-task.sh migrate:check
+#   infra/scripts/api-task.sh migrate:legacy     apply SQL migrations
+#   infra/scripts/api-task.sh seed:rewards
+#   infra/scripts/api-task.sh migrate:check
 #
 # Migrations, seeders and cleanup scripts are explicit operations: deploy.sh
 # never runs them.

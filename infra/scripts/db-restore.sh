@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Restore a pg_dump custom-format file into the stack's Postgres.
 #
-#   deploy/scripts/db-restore.sh <file.dump>           into an empty database
-#   deploy/scripts/db-restore.sh <file.dump> --force   replace existing data
+#   infra/scripts/db-restore.sh <file.dump>           into an empty database
+#   infra/scripts/db-restore.sh <file.dump> --force   replace existing data
 #
 # Options: --force, --yes (skip the prompt), --skip-policies (leave out RLS
 # policies; migrate-from-supabase.sh uses this).
 #
 # Works with the Supabase export from migrate-from-supabase.sh and with the
-# nightly dumps in deploy/backups/. The restore is one transaction: if any
+# nightly dumps in infra/backups/. The restore is one transaction: if any
 # statement fails, nothing is changed.
 set -Eeuo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
