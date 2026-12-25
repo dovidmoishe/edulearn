@@ -125,8 +125,7 @@ const CreateAgent = () => {
 
   const pickFromLibrary = useCallback(async () => {
     hapticLight();
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== "granted") return;
+    // The system photo picker needs no storage permission.
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,

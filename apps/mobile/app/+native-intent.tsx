@@ -1,6 +1,7 @@
 import useUserStore from "@/core/userState";
 import {
   deepLinkIntentPath,
+  isAuthCallbackUrl,
   parseDeepLinkIntent,
   setPendingDeepLinkIntent,
   signedOutDeepLinkPath,
@@ -18,8 +19,12 @@ export async function redirectSystemPath({
 }: {
   path: string;
   initial: boolean;
-}): Promise<string> {
+}): Promise<string | null> {
   try {
+    // The sign-in screen that opened the browser reads the OAuth redirect
+    // itself. It is not a route, so navigating to it shows "Unmatched Route".
+    if (isAuthCallbackUrl(path)) return initial ? "/" : null;
+
     const intent = parseDeepLinkIntent(path);
     if (!intent) return path;
 

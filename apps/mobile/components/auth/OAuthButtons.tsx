@@ -15,12 +15,10 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { enterApp } from "@/utils/navigation";
+import SeekerButton from "@/components/auth/SeekerButton";
 import { useSeekerAvailable } from "@/hooks/useSeekerAvailable";
-import { getSeekerConnectButton } from "@/utils/seeker";
 
 WebBrowser.maybeCompleteAuthSession();
-
-const SeekerConnectButton = getSeekerConnectButton();
 
 interface OAuthButtonsProps {
   onLoadingChange?: (loading: boolean) => void;
@@ -67,6 +65,9 @@ export default function OAuthButtons({ onLoadingChange }: OAuthButtonsProps) {
         enterApp();
       }
     } catch (error) {
+      // Drop the half-made session so the next launch does not open on a
+      // profile that could not be loaded.
+      await supabase.auth.signOut().catch(() => {});
       Alert.alert(
         "Error",
         "Failed to complete authentication. Please try again.",
@@ -102,26 +103,31 @@ export default function OAuthButtons({ onLoadingChange }: OAuthButtonsProps) {
           // fall back to the query string for older redirects.
           const url = new URL(result.url);
           const params = new URLSearchParams(url.hash.replace(/^#/, ""));
-          const accessToken =
-            params.get("access_token") ?? url.searchParams.get("access_token");
-          const refreshToken =
-            params.get("refresh_token") ??
-            url.searchParams.get("refresh_token");
+          const read = (name: string) =>
+            params.get(name) ?? url.searchParams.get(name);
+          const accessToken = read("access_token");
 
-          if (accessToken) {
-            const { data: sessionData, error: sessionError } =
-              await supabase.auth.setSession({
-                access_token: accessToken,
-                refresh_token: refreshToken || "",
-              });
+          // Without a session the browser closed on an error; say so instead
+          // of returning to the form as if nothing happened.
+          if (!accessToken) {
+            throw new Error(
+              read("error_description") ||
+                "Google did not complete the sign-in. Please try again.",
+            );
+          }
 
-            if (sessionError) {
-              throw sessionError;
-            }
+          const { data: sessionData, error: sessionError } =
+            await supabase.auth.setSession({
+              access_token: accessToken,
+              refresh_token: read("refresh_token") || "",
+            });
 
-            if (sessionData?.user) {
-              await handleOAuthCallback(sessionData.user);
-            }
+          if (sessionError) {
+            throw sessionError;
+          }
+
+          if (sessionData?.user) {
+            await handleOAuthCallback(sessionData.user);
           }
         }
       }
@@ -187,12 +193,10 @@ export default function OAuthButtons({ onLoadingChange }: OAuthButtonsProps) {
 
   return (
     <View style={styles.container}>
-      {seekerAvailable && SeekerConnectButton ? (
-        <SeekerConnectButton
-          style={styles.seekerButton}
-          variant="sign-in"
-          theme={theme === "dark" ? "dark" : "light"}
-          enabled={loading === null}
+      {seekerAvailable ? (
+        <SeekerButton
+          dark={isDark}
+          disabled={loading !== null}
           onPress={() => router.push("/auth/seeker")}
         />
       ) : null}
@@ -282,11 +286,6 @@ const styles = StyleSheet.create({
   },
   buttonTextDark: {
     color: "#E0E0E0",
-  },
-  // The native button cannot measure itself, so it needs an explicit size.
-  seekerButton: {
-    width: "100%",
-    height: 56,
   },
   appleButton: {
     width: "100%",

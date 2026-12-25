@@ -44,11 +44,6 @@ export function isSeekerAccountEmail(email?: string | null): boolean {
   return !!email && email.toLowerCase().endsWith(SEEKER_EMAIL_DOMAIN);
 }
 
-/** The native "… with Seeker" button, or null where Seeker is unsupported. */
-export function getSeekerConnectButton() {
-  return loadSeeker()?.SeekerConnectButton ?? null;
-}
-
 /** Whether this device has a certified Seeker wallet to sign in with. */
 export async function isSeekerAvailable(): Promise<boolean> {
   const seeker = loadSeeker();

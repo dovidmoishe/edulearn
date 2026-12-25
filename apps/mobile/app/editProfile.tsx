@@ -96,16 +96,7 @@ const EditProfile = (_props: Props) => {
   const handlePickProfilePhoto = async () => {
     if (!user?.email) return;
 
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== "granted") {
-      setIsError(true);
-      setModalMessage(
-        "Photo library access is required to upload a profile picture.",
-      );
-      setShowModal(true);
-      return;
-    }
-
+    // The system photo picker needs no storage permission.
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
