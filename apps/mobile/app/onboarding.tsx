@@ -218,7 +218,14 @@ const OnBoarding = () => {
         ))}
       </View>
 
-      <View style={styles.footer}>
+      <View
+        style={[
+          styles.footer,
+          // Android draws edge to edge, so keep the buttons above the
+          // system navigation bar.
+          Platform.OS === "android" && { paddingBottom: insets.bottom + 20 },
+        ]}
+      >
         {stepIndex === ONBOARDING_STEPS.length - 1 ? (
           <View style={styles.authOptions}>
             {seekerAvailable ? (
