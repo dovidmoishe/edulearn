@@ -65,6 +65,9 @@ export default function OAuthButtons({ onLoadingChange }: OAuthButtonsProps) {
         enterApp();
       }
     } catch (error) {
+      // Drop the half-made session so the next launch does not open on a
+      // profile that could not be loaded.
+      await supabase.auth.signOut().catch(() => {});
       Alert.alert(
         "Error",
         "Failed to complete authentication. Please try again.",
@@ -100,26 +103,31 @@ export default function OAuthButtons({ onLoadingChange }: OAuthButtonsProps) {
           // fall back to the query string for older redirects.
           const url = new URL(result.url);
           const params = new URLSearchParams(url.hash.replace(/^#/, ""));
-          const accessToken =
-            params.get("access_token") ?? url.searchParams.get("access_token");
-          const refreshToken =
-            params.get("refresh_token") ??
-            url.searchParams.get("refresh_token");
+          const read = (name: string) =>
+            params.get(name) ?? url.searchParams.get(name);
+          const accessToken = read("access_token");
 
-          if (accessToken) {
-            const { data: sessionData, error: sessionError } =
-              await supabase.auth.setSession({
-                access_token: accessToken,
-                refresh_token: refreshToken || "",
-              });
+          // Without a session the browser closed on an error; say so instead
+          // of returning to the form as if nothing happened.
+          if (!accessToken) {
+            throw new Error(
+              read("error_description") ||
+                "Google did not complete the sign-in. Please try again.",
+            );
+          }
 
-            if (sessionError) {
-              throw sessionError;
-            }
+          const { data: sessionData, error: sessionError } =
+            await supabase.auth.setSession({
+              access_token: accessToken,
+              refresh_token: read("refresh_token") || "",
+            });
 
-            if (sessionData?.user) {
-              await handleOAuthCallback(sessionData.user);
-            }
+          if (sessionError) {
+            throw sessionError;
+          }
+
+          if (sessionData?.user) {
+            await handleOAuthCallback(sessionData.user);
           }
         }
       }
