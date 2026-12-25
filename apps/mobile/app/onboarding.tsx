@@ -1,7 +1,7 @@
+import SeekerButton from "@/components/auth/SeekerButton";
 import useUserStore from "@/core/userState";
 import { useSeekerAvailable } from "@/hooks/useSeekerAvailable";
 import { getScreenTopPadding } from "@/utils/design";
-import { getSeekerConnectButton } from "@/utils/seeker";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -27,8 +27,6 @@ type OnBoardingSteps = {
   illustration: any;
   buttonTexts: string[];
 };
-
-const SeekerConnectButton = getSeekerConnectButton();
 
 const ONBOARDING_STEPS: OnBoardingSteps[] = [
   {
@@ -223,11 +221,9 @@ const OnBoarding = () => {
       <View style={styles.footer}>
         {stepIndex === ONBOARDING_STEPS.length - 1 ? (
           <View style={styles.authOptions}>
-            {seekerAvailable && SeekerConnectButton ? (
-              <SeekerConnectButton
-                style={styles.seekerButton}
-                variant="sign-in"
-                theme={theme === "dark" ? "dark" : "light"}
+            {seekerAvailable ? (
+              <SeekerButton
+                dark={theme === "dark"}
                 onPress={() => router.push("/auth/seeker")}
               />
             ) : null}
@@ -464,10 +460,6 @@ const styles = StyleSheet.create({
   },
   authOptions: {
     gap: 16,
-  },
-  // The native button cannot measure itself, so it needs an explicit size.
-  seekerButton: {
-    height: 56,
   },
   authButtonsContainer: {
     flexDirection: "row",

@@ -1,13 +1,10 @@
+import SeekerButton from "@/components/auth/SeekerButton";
 import BackButton from "@/components/common/backButton";
 import useUserStore from "@/core/userState";
 import { useTheme } from "@/hooks/useTheme";
 import { getScreenTopPadding } from "@/utils/design";
 import { enterApp } from "@/utils/navigation";
-import {
-  getSeekerConnectButton,
-  isSeekerCancellation,
-  signInWithSeeker,
-} from "@/utils/seeker";
+import { isSeekerCancellation, signInWithSeeker } from "@/utils/seeker";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -21,8 +18,6 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-const SeekerConnectButton = getSeekerConnectButton();
 
 type Step = "idle" | "wallet" | "account";
 
@@ -153,23 +148,8 @@ export default function SeekerSignIn() {
                 : "Setting up your account…"}
             </Text>
           </View>
-        ) : SeekerConnectButton ? (
-          <SeekerConnectButton
-            style={styles.seekerButton}
-            variant="sign-in"
-            theme={isDark ? "dark" : "light"}
-            enabled={!busy}
-            onPress={handleSignIn}
-          />
         ) : (
-          <TouchableOpacity
-            style={[styles.fallbackButton, { backgroundColor: colors.primary }]}
-            onPress={handleSignIn}
-          >
-            <Text style={[styles.fallbackText, { color: colors.onPrimary }]}>
-              Sign in with Seeker
-            </Text>
-          </TouchableOpacity>
+          <SeekerButton dark={isDark} onPress={handleSignIn} />
         )}
 
         <TouchableOpacity
@@ -268,23 +248,6 @@ const styles = StyleSheet.create({
   progressText: {
     fontFamily: "Satoshi-Regular",
     fontSize: 16,
-  },
-  // The native button cannot measure itself, so it needs an explicit size.
-  seekerButton: {
-    alignSelf: "stretch",
-    height: 56,
-  },
-  fallbackButton: {
-    alignSelf: "stretch",
-    height: 56,
-    borderRadius: 28,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  fallbackText: {
-    fontFamily: "Satoshi-Regular",
-    fontSize: 16,
-    fontWeight: "700",
   },
   secondary: {
     fontFamily: "Satoshi-Regular",

@@ -15,12 +15,10 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { enterApp } from "@/utils/navigation";
+import SeekerButton from "@/components/auth/SeekerButton";
 import { useSeekerAvailable } from "@/hooks/useSeekerAvailable";
-import { getSeekerConnectButton } from "@/utils/seeker";
 
 WebBrowser.maybeCompleteAuthSession();
-
-const SeekerConnectButton = getSeekerConnectButton();
 
 interface OAuthButtonsProps {
   onLoadingChange?: (loading: boolean) => void;
@@ -187,12 +185,10 @@ export default function OAuthButtons({ onLoadingChange }: OAuthButtonsProps) {
 
   return (
     <View style={styles.container}>
-      {seekerAvailable && SeekerConnectButton ? (
-        <SeekerConnectButton
-          style={styles.seekerButton}
-          variant="sign-in"
-          theme={theme === "dark" ? "dark" : "light"}
-          enabled={loading === null}
+      {seekerAvailable ? (
+        <SeekerButton
+          dark={isDark}
+          disabled={loading !== null}
           onPress={() => router.push("/auth/seeker")}
         />
       ) : null}
@@ -282,11 +278,6 @@ const styles = StyleSheet.create({
   },
   buttonTextDark: {
     color: "#E0E0E0",
-  },
-  // The native button cannot measure itself, so it needs an explicit size.
-  seekerButton: {
-    width: "100%",
-    height: 56,
   },
   appleButton: {
     width: "100%",
