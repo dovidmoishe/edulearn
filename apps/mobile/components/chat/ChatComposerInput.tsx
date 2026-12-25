@@ -115,16 +115,7 @@ export const ChatTextInputRow = React.memo(
 
     const handlePickImage = React.useCallback(async () => {
       if (disabled) return;
-      const { status } =
-        await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== "granted") {
-        Alert.alert(
-          "Permission needed",
-          "Allow photo access to attach an image.",
-        );
-        return;
-      }
-
+      // The system photo picker needs no storage permission.
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         quality: 0.9,

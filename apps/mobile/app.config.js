@@ -51,6 +51,14 @@ export default {
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.VIBRATE",
       ],
+      // Declared by the Expo template and the image picker, never used: the
+      // app picks photos with the system picker and has no camera screen.
+      blockedPermissions: [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.CAMERA",
+      ],
     },
     ios: {
       icon: "./assets/images/mainlogo.png",
@@ -135,6 +143,9 @@ export default {
         {
           microphonePermission:
             "EduLearn uses the microphone to capture your voice for AI transcription. For example, you can speak your questions instead of typing, and the AI will convert your speech to text.",
+          // Sounds only play while the app is open, so it needs no
+          // foreground service or background audio mode.
+          enableBackgroundPlayback: false,
         },
       ],
     ],
